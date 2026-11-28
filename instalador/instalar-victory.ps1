@@ -865,7 +865,7 @@ $varredura = {
     $res.Amd = Test-Path (Join-Path $dest 'amd-sdk\FidelityFX\bin\amd_fidelityfx_framegeneration_dx12.dll')
     $jp = Join-Path $dest 'jogar.ps1'
     if (Test-Path $jp) {
-        $m = Select-String -Path $jp -Pattern "Exe\s*=\s*'(.+)'" | Select-Object -First 1
+        $m = Select-String -Path $jp -Pattern "-Exe\s*=?\s*'((?:[^']|'')+)'" | Select-Object -First 1
         if ($m) { $res.JogoExe = $m.Matches[0].Groups[1].Value -replace "''", "'" }
     }
     # Pipelines prontos PARA ESTE victory.exe: "warm --limit 0" calcula a impressão digital
@@ -917,6 +917,18 @@ $timerCache.Add_Tick({
     $timerCache.Stop()
     $res = $R.Res
     # instalação
+    # já instalado e com o atalho: libera Jogar e Abrir pasta sem precisar instalar de novo
+    if (-not $S.Running) {
+        $jc = Join-Path (Destino-Atual) 'jogar.cmd'
+        $pronto = $res.Exe -and (Test-Path -LiteralPath $jc) -and $res.JogoExe -and (Test-Path -LiteralPath $res.JogoExe)
+        $ui.BtnJogar.IsEnabled = [bool]$pronto
+        $ui.BtnAbrir.IsEnabled = Test-Path -LiteralPath (Destino-Atual)
+        if ($pronto) {
+            $em = Exp-Instalada
+            $ui.Status.Text = if ($em) { "Pronto para jogar (exp. $($em.nome))." } else { 'Pronto para jogar.' }
+            $ui.Status.Foreground = Pincel '#57C891'
+        }
+    }
     if ($res.Git -and $res.Exe) {
         Selo 'instalado' '#123524' '#57C891'
         $ui.BtnInstalar.Content = 'Atualizar e compilar'
@@ -1588,10 +1600,17 @@ $ui.BtnSalvarLog.Add_Click({
     }
 })
 
-$ui.BtnAbrir.Add_Click({ if (Test-Path $S.Config.Destino) { Start-Process explorer.exe $S.Config.Destino } else { Start-Process explorer.exe $S.Config.Pasta } })
+$ui.BtnAbrir.Add_Click({
+    $d = if ($S.Config -and $S.Config.Destino) { $S.Config.Destino } else { Destino-Atual }
+    if (Test-Path -LiteralPath $d) { Start-Process explorer.exe $d } else { Start-Process explorer.exe (Split-Path $d) }
+})
 $ui.BtnJogar.Add_Click({
-    $cmd = Join-Path $S.Config.Destino 'jogar.cmd'
-    if (Test-Path $cmd) { Start-Process $cmd -WorkingDirectory $S.Config.Destino }
+    $d = if ($S.Config -and $S.Config.Destino) { $S.Config.Destino } else { Destino-Atual }
+    $cmd = Join-Path $d 'jogar.cmd'
+    if (Test-Path -LiteralPath $cmd) {
+        Start-Process $cmd -WorkingDirectory $d
+        $ui.Status.Text = 'Jogo iniciado. O log fica em %LOCALAPPDATA%\victory\logs.'; $ui.Status.Foreground = Pincel '#93A1B5'
+    } else { $ui.Status.Text = 'Não achei o jogar.cmd: clique em Instalar.'; $ui.Status.Foreground = Pincel '#EF6B61' }
 })
 
 # ---------------------------------------------------------------------------- atualização do próprio instalador
