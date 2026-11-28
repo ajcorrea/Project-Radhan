@@ -471,10 +471,15 @@ function Detectar-PC {
       </Border>
     </Grid>
 
-    <Border Grid.Row="2" Margin="0,16,0,0" Background="{StaticResource Painel}" CornerRadius="10" Padding="14,10,6,10">
-      <TextBox x:Name="Log" Height="176" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="11"
-               Background="Transparent" Foreground="#B8C4D4" BorderThickness="0" Padding="0"
-               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+    <Border Grid.Row="2" Margin="0,16,0,0" Background="{StaticResource Painel}" CornerRadius="10" Padding="14,10,10,10">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBox x:Name="Log" Height="176" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+                 Background="Transparent" Foreground="#B8C4D4" BorderThickness="0" Padding="0"
+                 VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+        <Button Grid.Column="1" x:Name="BtnSalvarLog" Content="Salvar log" Style="{StaticResource Botao}" Padding="10,4"
+                FontSize="12" VerticalAlignment="Top" Margin="10,0,0,0" ToolTip="Salvar o log num arquivo (para enviar a quem for ajudar)"/>
+      </Grid>
     </Border>
 
     <Grid Grid.Row="3" Margin="0,12,0,0">
@@ -509,7 +514,7 @@ $ui = @{}
 foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', 'PcRam', 'PcWin', 'Pastas',
     'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
     'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar',
-    'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois') {
+    'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois', 'BtnSalvarLog') {
     $ui[$n] = $win.FindName($n)
 }
 $conv = New-Object Windows.Media.BrushConverter
@@ -1341,6 +1346,30 @@ $timer.Add_Tick({
             $ui.Status.Text = "Falhou: $($S.Error)"
             $ui.Status.Foreground = Pincel '#EF6B61'
         }
+    }
+})
+
+# salva o log da tela, com um cabeçalho do PC e da versão (útil para pedir ajuda)
+$ui.BtnSalvarLog.Add_Click({
+    if (-not $ui.Log.Text.Trim()) { $ui.Status.Text = 'O log está vazio.'; $ui.Status.Foreground = Pincel '#93A1B5'; return }
+    $d = New-Object Microsoft.Win32.SaveFileDialog
+    $d.Title = 'Salvar o log'
+    $d.Filter = 'Log (*.log)|*.log|Texto (*.txt)|*.txt'
+    $d.FileName = 'instalador-victory-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date)
+    $pIni = $ui.TxtPasta.Text.Trim().Trim('"')
+    if ($pIni -and (Test-Path -LiteralPath $pIni)) { $d.InitialDirectory = $pIni }
+    if (-not $d.ShowDialog($win)) { return }
+    $cab = @(
+        "Instalador VIctory-NVIDIA v$AppVersao ($AppBuild, $Modo) - $(Get-Date -Format 'dd/MM/yyyy HH:mm')",
+        "PC: $($pc.Gpu) $($pc.VramGB) GB | $($pc.Cpu) | $($pc.RamGB) GB | $($pc.Windows)",
+        "Pasta: $($ui.TxtPasta.Text) | Jogo: $($ui.TxtJogo.Text)",
+        ('-' * 80), ''
+    ) -join "`r`n"
+    try {
+        [IO.File]::WriteAllText($d.FileName, $cab + ($ui.Log.Text -replace "(?<!`r)`n", "`r`n"), (New-Object Text.UTF8Encoding $true))
+        $ui.Status.Text = "Log salvo em $($d.FileName)"; $ui.Status.Foreground = Pincel '#57C891'
+    } catch {
+        $ui.Status.Text = "Não deu para salvar o log: $($_.Exception.Message)"; $ui.Status.Foreground = Pincel '#EF6B61'
     }
 })
 
