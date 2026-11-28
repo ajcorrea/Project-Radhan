@@ -538,6 +538,11 @@ $ui.PcCpu.Text = $pc.Cpu
 $ui.PcRam.Text = "$($pc.RamGB) GB" + $(if ($pc.RamGB -lt 32) { '  (o projeto pede 32 GB)' } else { '' })
 if ($pc.RamGB -lt 32) { $ui.PcRam.Foreground = Pincel '#F2A93B' }
 $ui.PcWin.Text = $pc.Windows
+if ($pc.Build -lt 22000) {
+    $ui.PcWin.Text = $pc.Windows + '  (baixa o Direct3D 12 da Microsoft)'
+    $ui.PcWin.Foreground = Pincel '#F2A93B'
+    $ui.PcWin.ToolTip = 'O Direct3D 12 do Windows 10 para no Shader Model 6.5; o VIctory precisa do 6.6. O instalador baixa o runtime da Microsoft (Agility SDK).'
+}
 $ui.PcGpu.ToolTip = $pc.Gpu; $ui.PcCpu.ToolTip = $pc.Cpu
 
 # ---------------------------------------------------------------------------- opções do jogo (as do F1)
@@ -1149,6 +1154,20 @@ $worker = {
         $exe = Join-Path $dest 'target\release\victory.exe'
         if ($cod -ne 0 -or -not (Test-Path $exe)) { Falhar "a compilação falhou (código $cod). Veja o log acima." }
         Log ("victory.exe pronto ({0:N1} MB)" -f ((Get-Item $exe).Length / 1MB)) 'ok'
+        # Windows 10: o Direct3D 12 do sistema para no Shader Model 6.5 e os shaders traduzidos exigem 6.6.
+        # O projeto usa então o runtime mais novo da Microsoft (Agility SDK, D3D12Core.dll) numa pasta D3D12
+        # ao lado do victory.exe. No Windows 11 o do sistema já serve.
+        if ($C.Build -lt 22000) {
+            $d3d = Join-Path $dest 'target\release\D3D12\D3D12Core.dll'
+            $script = Join-Path $dest 'scripts\get-d3d12.ps1'
+            if (Test-Path $d3d) { Log 'Direct3D 12 da Microsoft (Agility SDK) já está ao lado do victory.exe' 'ok' }
+            elseif (Test-Path $script) {
+                Log 'Windows 10: baixando o Direct3D 12 da Microsoft (Agility SDK, ~22 MB, nuget.org)...'
+                Rodar 'powershell' "-NoProfile -ExecutionPolicy Bypass -File `"$script`"" | Out-Null
+                if (Test-Path $d3d) { Log 'Direct3D 12 da Microsoft instalado em target\release\D3D12' 'ok' }
+                else { Log 'Não foi possível baixar o Direct3D 12 da Microsoft: no Windows 10 o jogo não abre sem ele.' 'warn' }
+            } else { Log 'Esta versão do VIctory não tem o scripts\get-d3d12.ps1: atualize o código para rodar no Windows 10.' 'warn' }
+        }
         Etapa 3 'ok'; $S.Progress += $C.Pesos[3]
 
         # 5. shaders
@@ -1157,7 +1176,11 @@ $worker = {
             Etapa 4 'run'
             Log 'Preparando os shaders (preload). Pode levar 30 min ou mais; se fechar, continua de onde parou.'
             $cod = Rodar $exe "preload `"$($C.Jogo)`"" $dest
-            if ($cod -eq 0) { Log 'Preload concluído' 'ok'; Etapa 4 'ok' } else { Log "O preload terminou com código $cod; dá para rodar de novo." 'warn'; Etapa 4 'fail' }
+            if ($cod -eq 0) { Log 'Preload concluído' 'ok'; Etapa 4 'ok' } else {
+                Log "O preload terminou com código $cod; dá para rodar de novo." 'warn'
+                Log 'Se apareceu "Shader Model 6.6": no Windows 10 falta o Direct3D 12 da Microsoft (instale de novo para baixar); no Windows 11, atualize o driver da NVIDIA.' 'warn'
+                Etapa 4 'fail'
+            }
         } else { Etapa 4 'skip' }
         $S.Progress += $C.Pesos[4]
 
@@ -1232,7 +1255,7 @@ $ui.BtnInstalar.Add_Click({
         ExeJogo = $(if ($j) { Join-Path $j 'game_scarlett_master.exe' } else { '' })
         Fg = $fg; Dlss = (Valor-Opcao 'VICTORY_MENU_DLSS')
         Opcoes = (Texto-Opcoes (Join-Path $destino 'victory-settings.txt'))
-        Preload = [bool]$ui.Preload.IsChecked; Serie = $pc.Serie; Pesos = $pesos
+        Preload = [bool]$ui.Preload.IsChecked; Serie = $pc.Serie; Build = $pc.Build; Pesos = $pesos
     }
     $S.Done = $false; $S.Ok = $false; $S.Error = $null; $S.Progress = 0; $S.Running = $true
     for ($i = 0; $i -lt 6; $i++) { $S.Steps[$i] = ''; Mostrar-Etapa $i '' }
