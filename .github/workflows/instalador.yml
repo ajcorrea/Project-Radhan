@@ -74,8 +74,15 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           $exe = if (Test-Path assinado/Instalador-VIctory.exe) { 'assinado/Instalador-VIctory.exe' } else { 'instalador/Instalador-VIctory.exe' }
           Copy-Item $exe dist/Instalador-VIctory.exe
+          # o script também, para quem prefere ler e rodar o código em vez do exe
+          Copy-Item instalador/instalar-victory.ps1, instalador/Instalador.cmd, instalador/AJCorrea.ico dist/
+          Compress-Archive -Path dist/instalar-victory.ps1, dist/Instalador.cmd, dist/AJCorrea.ico -DestinationPath dist/Instalador-VIctory-script.zip -Force
           $hash = (Get-FileHash dist/Instalador-VIctory.exe -Algorithm SHA256).Hash
-          "$hash  Instalador-VIctory.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          $hashPs1 = (Get-FileHash dist/instalar-victory.ps1 -Algorithm SHA256).Hash
+          $hashZip = (Get-FileHash dist/Instalador-VIctory-script.zip -Algorithm SHA256).Hash
+          Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name
+          } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
           $assinatura = (Get-AuthenticodeSignature dist/Instalador-VIctory.exe)
           $assinado = if ($assinatura.Status -eq 'Valid') { "Assinado: $($assinatura.SignerCertificate.Subject)" } else { 'Sem assinatura digital.' }
           @"
@@ -85,10 +92,15 @@ jobs:
           |---|---|
           | Arquivo | ``Instalador-VIctory.exe`` |
           | SHA-256 | ``$hash`` |
+          | Script (alternativa ao exe) | ``instalar-victory.ps1``: ``$hashPs1`` |
+          | Script + atalho + ícone (zip) | ``Instalador-VIctory-script.zip``: ``$hashZip`` |
           | Assinatura | $assinado |
           | Gerado | GitHub Actions, a partir de ``$env:GITHUB_SHA`` (ps2exe ``-noConsole -noOutput -STA``) |
 
           Conferir: ``Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256``
+
+          **Pelo script, sem o exe:** baixe o ``Instalador-VIctory-script.zip``, extraia e dê dois cliques em ``Instalador.cmd``
+          (ou: ``powershell -STA -ExecutionPolicy Bypass -File .\instalar-victory.ps1``). O código é o mesmo do exe.
 
           Nenhum arquivo do jogo é incluído ou baixado: você precisa do seu próprio dump.
           Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org) (quando assinado).
@@ -101,6 +113,8 @@ jobs:
           name: Instalador-VIctory
           path: |
             dist/Instalador-VIctory.exe
+            dist/Instalador-VIctory-script.zip
+            dist/instalar-victory.ps1
             dist/SHA256SUMS.txt
 
       - name: Publicar a release
@@ -113,4 +127,6 @@ jobs:
           body_path: dist/notas.md
           files: |
             dist/Instalador-VIctory.exe
+            dist/Instalador-VIctory-script.zip
+            dist/instalar-victory.ps1
             dist/SHA256SUMS.txt

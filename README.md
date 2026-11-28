@@ -10,6 +10,8 @@
 
 **[⬇ Baixar o Instalador-VIctory.exe](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory.exe)** · Windows 10/11 · [todas as versões](https://github.com/ajcorrea/Victory-NVIDIA/releases)
 
+Prefere o código? **[⬇ Script (zip)](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory-script.zip)**: extraia e dê dois cliques em `Instalador.cmd`. É o mesmo programa do exe, em PowerShell legível.
+
 Prepara o ambiente inteiro e compila o VIctory-NVIDIA:
 - instala pelo winget o que faltar (Git, Rust e o compilador C++);
 - baixa o código do trustno1-coder;
