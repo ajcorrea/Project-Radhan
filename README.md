@@ -13,6 +13,12 @@
 A versão e o build do instalador aparecem no rodapé da tela. A partir da v1.0.4, ao abrir, ele confere se saiu uma versão
 nova e oferece **Atualizar**: baixa o exe (ou o `.ps1`), confere o SHA-256 com a release, troca o arquivo e reabre.
 
+**Builds experimentais** (aba própria, a partir da v1.0.6): `victory.exe` já compilado pelo GitHub Actions a partir da
+branch [`victory-exp`](https://github.com/ajcorrea/Victory-NVIDIA/tree/victory-exp) (oficial + PRs de desempenho ainda
+não aceitos), publicado como pré-release `victory-exp-<commit>` com o código-fonte. O instalador troca só o exe da sua
+instalação (o oficial fica em `target\release\victory-oficial.exe`, botão **Voltar à oficial**) e o preload continua valendo.
+Experimental: medido só numa RTX 3060 Ti, sem assinatura digital.
+
 ### Sem o exe: pelo PowerShell
 
 É o mesmo programa do exe, em PowerShell legível. Escolha uma das três formas:

@@ -345,6 +345,8 @@ function Detectar-PC {
           <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
             <RadioButton x:Name="AbaInst" GroupName="aba" Content="Instalação" Style="{StaticResource Seg}" IsChecked="True"/>
             <RadioButton x:Name="AbaJogo" GroupName="aba" Content="Opções do jogo" Style="{StaticResource Seg}"/>
+            <RadioButton x:Name="AbaExp" GroupName="aba" Content="Builds experimentais" Style="{StaticResource Seg}"
+                         ToolTip="victory.exe já compilado (oficial + PRs de desempenho), sem precisar de Rust nem Visual Studio"/>
           </StackPanel>
           <Grid Grid.Row="1">
             <!-- aba Instalação -->
@@ -401,6 +403,24 @@ function Detectar-PC {
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                   <Button x:Name="BtnPadrao" Content="Sugerido" Style="{StaticResource Botao}" Margin="0,0,8,0" ToolTip="Voltar ao perfil sugerido para a sua placa"/>
                   <Button x:Name="BtnSalvar" Content="Salvar opções" Style="{StaticResource Primario}" FontSize="13" Padding="14,6"/>
+                </StackPanel>
+              </Grid>
+            </Grid>
+            <!-- aba Builds experimentais (pré-releases victory-exp-<commit>) -->
+            <Grid x:Name="PainelExp" Visibility="Hidden">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <TextBlock Text="victory.exe já compilado pelo GitHub Actions: não precisa de Rust nem de Visual Studio." Foreground="{StaticResource Suave}"
+                         FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
+              <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="330" VerticalAlignment="Top">
+                <StackPanel x:Name="ListaExp"/>
+              </ScrollViewer>
+              <Grid Grid.Row="2" Margin="0,10,0,0">
+                <TextBlock x:Name="ExpStatus" Foreground="{StaticResource Suave}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,200,0"
+                           ToolTip="Experimental: não é a versão oficial e não tem assinatura digital. Os arquivos NVIDIA/AMD e o preload continuam no seu PC."/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Button x:Name="BtnExpVoltar" Content="Voltar à oficial" Style="{StaticResource Botao}" Padding="10,4" FontSize="12" Margin="0,0,6,0" Visibility="Collapsed"
+                          ToolTip="Coloca de volta o victory.exe oficial guardado (victory-oficial.exe)"/>
+                  <Button x:Name="BtnExpAtualizar" Content="Atualizar lista" Style="{StaticResource Botao}" Padding="10,4" FontSize="12"/>
                 </StackPanel>
               </Grid>
             </Grid>
@@ -514,7 +534,8 @@ $ui = @{}
 foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', 'PcRam', 'PcWin', 'Pastas',
     'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
     'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar',
-    'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois', 'BtnSalvarLog') {
+    'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois', 'BtnSalvarLog',
+    'AbaExp', 'PainelExp', 'ListaExp', 'ExpStatus', 'BtnExpAtualizar', 'BtnExpVoltar') {
     $ui[$n] = $win.FindName($n)
 }
 $conv = New-Object Windows.Media.BrushConverter
@@ -755,8 +776,12 @@ function Carregar-Opcoes([string]$dest) {
         $ui.OpcNota.Text = 'Sugerido para a sua placa.'
     }
 }
-$ui.AbaInst.Add_Checked({ $ui.PainelInst.Visibility = 'Visible'; $ui.PainelJogo.Visibility = 'Hidden' })
-$ui.AbaJogo.Add_Checked({ $ui.PainelJogo.Visibility = 'Visible'; $ui.PainelInst.Visibility = 'Hidden' })
+function Mostrar-Aba([string]$qual) {
+    foreach ($n in 'PainelInst', 'PainelJogo', 'PainelExp') { $ui[$n].Visibility = $(if ($n -eq $qual) { 'Visible' } else { 'Hidden' }) }
+}
+$ui.AbaInst.Add_Checked({ Mostrar-Aba 'PainelInst' })
+$ui.AbaJogo.Add_Checked({ Mostrar-Aba 'PainelJogo' })
+$ui.AbaExp.Add_Checked({ Mostrar-Aba 'PainelExp'; if (-not $X.Done -and -not $timerExp.IsEnabled) { Carregar-Exp } })
 $ui.ResumoPerfil.Add_MouseLeftButtonUp({ $ui.AbaJogo.IsChecked = $true })
 $ui.BtnPadrao.Add_Click({ Aplicar-Sugestao; $ui.OpcNota.Text = 'Sugerido: salve para usar.' })
 $ui.BtnSalvar.Add_Click({
@@ -906,6 +931,9 @@ $timerCache.Add_Tick({
     $ui.InstVersaoSub.Text = if ($res.CommitData) { "versão do código · $($res.CommitData)" } else { 'versão do código' }
     $ui.InstExe.Text = if ($res.Exe) { $res.ExeData.ToString('dd/MM HH:mm') } else { '—' }
     $ui.InstExeSub.Text = if ($res.Exe) { "victory.exe · $(Fmt-Bytes $res.ExeB)" } else { 'victory.exe compilado' }
+    $expUso = Exp-Instalada
+    if ($expUso -and $res.Exe) { $ui.InstExeSub.Text = "victory.exe · exp. $($expUso.nome)"; $ui.InstExeSub.Foreground = Pincel '#F2A93B' }
+    else { $ui.InstExeSub.Foreground = Pincel '#93A1B5' }
     $ui.InstArq.Text = if ($res.Git) { ('{0}  /  {1}' -f $(if ($res.Nvidia) { 'DLSS ✓' } else { 'DLSS —' }), $(if ($res.Amd) { 'FSR ✓' } else { 'FSR —' })) } else { '—' }
     # aviso de versão nova / recompilar
     if ($res.Git -and $res.Atras -ne 0) {
@@ -1118,6 +1146,8 @@ $worker = {
 
         # 1. ferramentas
         $atual = 0; Etapa 0 'run'
+        if ($C.Exp) { Log 'Build experimental: o victory.exe já vem compilado (sem Git, Rust ou Visual Studio)' 'ok' }
+        else {
         if (Tem 'git') { Log "Git: $((git --version) -join ' ')" 'ok' } else { Winget 'Git.Git' 'Git'; if (-not (Tem 'git')) { Falhar 'Git instalado, mas não encontrado. Abra o instalador de novo.' } }
         if (Tem 'rustup') { Log "Rust: $((rustup --version 2>$null) | Select-Object -First 1)" 'ok' } else { Winget 'Rustlang.Rustup' 'Rust (rustup)'; if (-not (Tem 'rustup')) { Falhar 'Rust instalado, mas não encontrado. Abra o instalador de novo.' } }
         $m = Msvc
@@ -1127,11 +1157,21 @@ $worker = {
             if (-not (Msvc)) { Falhar 'O compilador C++ não foi encontrado depois da instalação. Reinicie o PC e rode de novo.' }
             Log 'MSVC instalado' 'ok'
         }
+        }
         Etapa 0 'ok'; $S.Progress += $C.Pesos[0]
 
         # 2. código
         $atual = 1; Etapa 1 'run'
-        if (Test-Path (Join-Path $dest '.git')) {
+        if ($C.Exp) {
+            # a build experimental troca só o victory.exe da instalação oficial: código, arquivos e preload ficam
+            if (-not (Test-Path (Join-Path $dest '.git')) -or -not (Test-Path (Join-Path $dest 'target\release\victory.exe'))) {
+                Falhar "instale a versão oficial primeiro (aba Instalação): a build experimental usa a mesma pasta, $dest."
+            }
+            $cab = (git -C $dest rev-parse HEAD 2>$null) -join ''
+            if ($cab -and $C.Exp.BaseInteira -and $cab -ne $C.Exp.BaseInteira) {
+                Log "O código oficial nesta pasta ($($cab.Substring(0,7))) não é a base da build ($($C.Exp.Base)): os scripts podem não bater com o exe." 'warn'
+            } else { Log "Código oficial na base da build ($($C.Exp.Base))" 'ok' }
+        } elseif (Test-Path (Join-Path $dest '.git')) {
             $mud = git -C $dest status --porcelain --untracked-files=no
             if ($mud) { Log 'Há arquivos alterados no repositório: atualização pulada para não perder nada.' 'warn' }
             else {
@@ -1142,7 +1182,7 @@ $worker = {
             Log "Baixando o VIctory-NVIDIA em $dest..."
             if ((Rodar 'git' "clone --progress https://github.com/trustno1-coder/VIctory-NVIDIA.git `"$dest`"") -ne 0) { Falhar 'git clone falhou.' }
         }
-        Log ("Versão: " + ((git -C $dest log -1 --format='%h %ad %s' --date=short) -join '')) 'ok'
+        Log ("Versão do código: " + ((git -C $dest log -1 --format='%h %ad %s' --date=short) -join '')) 'ok'
         Etapa 1 'ok'; $S.Progress += $C.Pesos[1]
 
         # 3. NVIDIA e AMD
@@ -1186,11 +1226,39 @@ $worker = {
 
         # 4. compilação
         $atual = 3; Etapa 3 'run'
-        Log 'Compilando o victory.exe (a primeira vez leva alguns minutos)...'
-        $cod = Rodar 'cargo' 'build --release --locked -p victory' $dest
         $exe = Join-Path $dest 'target\release\victory.exe'
-        if ($cod -ne 0 -or -not (Test-Path $exe)) { Falhar "a compilação falhou (código $cod). Veja o log acima." }
-        Log ("victory.exe pronto ({0:N1} MB)" -f ((Get-Item $exe).Length / 1MB)) 'ok'
+        $marca = Join-Path $dest 'build-exp.json'
+        $copiaOficial = Join-Path $dest 'target\release\victory-oficial.exe'
+        if ($C.Exp) {
+            $E = $C.Exp
+            $tmp = Join-Path $env:TEMP 'Instalador-VIctory-exp'
+            New-Item -ItemType Directory -Force $tmp | Out-Null
+            $novo = Join-Path $tmp "victory-$($E.Nome).exe"
+            Log "Baixando o victory.exe da build experimental $($E.Nome) (~11 MB)..."
+            Invoke-WebRequest -Uri $E.ExeUrl -OutFile $novo -UseBasicParsing
+            if ((Get-FileHash $novo -Algorithm SHA256).Hash -ne $E.ExeHash.ToUpper()) { Falhar 'o victory.exe baixado não confere com o SHA-256 da build.' }
+            Log 'SHA-256 do victory.exe conferido' 'ok'
+            # guarda o oficial uma vez (enquanto ele está no lugar), para o "Voltar à oficial"
+            if (-not (Test-Path $marca)) { Copy-Item $exe $copiaOficial -Force; Log 'victory.exe oficial guardado em target\release\victory-oficial.exe' 'ok' }
+            $velho = "$exe.trocar"
+            if (Test-Path $velho) { Remove-Item $velho -Force }
+            Rename-Item $exe (Split-Path $velho -Leaf)
+            try { Copy-Item $novo $exe -Force } catch { Rename-Item $velho (Split-Path $exe -Leaf); throw }
+            Remove-Item $velho -Force -ErrorAction SilentlyContinue
+            [IO.File]::WriteAllText($marca, $E.Json)
+            Log "victory.exe trocado pela build experimental $($E.Nome): compilação pulada" 'ok'
+        } else {
+            if (Test-Path $marca) {
+                # havia uma build experimental: sem o exe, o cargo refaz o oficial
+                Remove-Item $exe -Force -ErrorAction SilentlyContinue
+                Remove-Item $marca -Force
+                Log 'Voltando à versão oficial: o victory.exe experimental será substituído pela compilação.' 'warn'
+            }
+            Log 'Compilando o victory.exe (a primeira vez leva alguns minutos)...'
+            $cod = Rodar 'cargo' 'build --release --locked -p victory' $dest
+            if ($cod -ne 0 -or -not (Test-Path $exe)) { Falhar "a compilação falhou (código $cod). Veja o log acima." }
+            Log ("victory.exe pronto ({0:N1} MB)" -f ((Get-Item $exe).Length / 1MB)) 'ok'
+        }
         # Windows 10: o Direct3D 12 do sistema para no Shader Model 6.5 e os shaders traduzidos exigem 6.6.
         # O projeto usa então o runtime mais novo da Microsoft (Agility SDK, D3D12Core.dll) numa pasta D3D12
         # ao lado do victory.exe. No Windows 11 o do sistema já serve.
@@ -1278,7 +1346,8 @@ function Validar {
     return $null
 }
 
-$ui.BtnInstalar.Add_Click({
+function Iniciar-Instalacao($exp) {
+    if ($S.Running) { return }
     $erro = Validar
     if ($erro) { $ui.Erro.Text = $erro; $ui.Erro.Visibility = 'Visible'; return }
     $p = $ui.TxtPasta.Text.Trim().Trim('"')
@@ -1286,9 +1355,24 @@ $ui.BtnInstalar.Add_Click({
     $frames = Valor-Opcao 'VICTORY_MENU_FRAMEGEN'
     $tipoFg = Valor-Opcao 'VICTORY_MENU_FG_TYPE'
     $fg = if ($frames -eq '0') { 'off' } elseif ($tipoFg -eq 'dlss' -or ($tipoFg -eq 'auto' -and $pc.Serie -ge 40)) { 'dlss' } else { 'fsr' }
-    $destino = Join-Path $p 'VIctory-NVIDIA'
+    $oficial = Join-Path $p 'VIctory-NVIDIA'
+    $destino = $oficial
+    if (-not $exp -and (Exp-Instalada)) {
+        $r = [Windows.MessageBox]::Show('A build experimental está em uso nesta pasta. Compilar volta para a versão oficial. Continuar?', 'AJCorrea · Instalador', 'YesNo', 'Question')
+        if ($r -ne 'Yes') { return }
+    }
+    $infoExp = $null
+    if ($exp) {
+        $b = $exp.Info
+        $infoExp = @{
+            Nome = $b.nome; Base = ([string]$b.base).Substring(0, 7); BaseInteira = [string]$b.base; ExeHash = [string]$b.exe_sha256
+            ExeUrl = $exp.Arquivos['victory.exe']; Json = ($b | ConvertTo-Json -Depth 4)
+        }
+        if (-not $infoExp.ExeUrl -or $infoExp.ExeHash.Length -ne 64) { $ui.ExpStatus.Text = 'Esta build está sem o victory.exe ou o SHA-256.'; return }
+        $ui.AbaInst.IsChecked = $true
+    }
     $S.Config = @{
-        Pasta = $p; Destino = $destino; Jogo = $j
+        Pasta = $p; Destino = $destino; Jogo = $j; Exp = $infoExp; Oficial = $oficial
         ExeJogo = $(if ($j) { Join-Path $j 'game_scarlett_master.exe' } else { '' })
         Fg = $fg; Dlss = (Valor-Opcao 'VICTORY_MENU_DLSS')
         Opcoes = (Texto-Opcoes (Join-Path $destino 'victory-settings.txt'))
@@ -1297,7 +1381,7 @@ $ui.BtnInstalar.Add_Click({
     $S.Done = $false; $S.Ok = $false; $S.Error = $null; $S.Progress = 0; $S.Running = $true
     for ($i = 0; $i -lt 6; $i++) { $S.Steps[$i] = ''; Mostrar-Etapa $i '' }
     $ui.Log.Clear()
-    foreach ($n in 'Pastas', 'BtnInstalar', 'BtnJogar', 'BtnAbrir', 'Opcoes', 'BtnSalvar', 'BtnPadrao', 'BtnAtuInst') { $ui[$n].IsEnabled = $false }
+    foreach ($n in 'Pastas', 'BtnInstalar', 'BtnJogar', 'BtnAbrir', 'Opcoes', 'BtnSalvar', 'BtnPadrao', 'BtnAtuInst', 'ListaExp', 'BtnExpAtualizar', 'BtnExpVoltar') { $ui[$n].IsEnabled = $false }
     $ui.BtnInstalar.Content = 'Instalando...'
     $ui.Status.Text = 'Instalando. Pode deixar a janela aberta e fazer outra coisa.'
     New-Item -ItemType Directory -Force $p | Out-Null
@@ -1308,7 +1392,8 @@ $ui.BtnInstalar.Add_Click({
     [void]$script:job.AddScript($worker.ToString()).AddArgument($S)
     [void]$script:job.BeginInvoke()
     $timer.Start()
-})
+}
+$ui.BtnInstalar.Add_Click({ Iniciar-Instalacao $null })
 
 $cores = @{ ok = '#57C891'; warn = '#F2A93B'; err = '#EF6B61' }
 $timer = New-Object Windows.Threading.DispatcherTimer
@@ -1333,7 +1418,8 @@ $timer.Add_Tick({
     if ($S.Done) {
         $timer.Stop()
         $S.Running = $false
-        foreach ($n in 'Pastas', 'BtnInstalar', 'Opcoes', 'BtnSalvar', 'BtnPadrao', 'BtnAtuInst') { $ui[$n].IsEnabled = $true }
+        foreach ($n in 'Pastas', 'BtnInstalar', 'Opcoes', 'BtnSalvar', 'BtnPadrao', 'BtnAtuInst', 'ListaExp', 'BtnExpAtualizar', 'BtnExpVoltar') { $ui[$n].IsEnabled = $true }
+        if ($X.Done -and $X.Ok) { Mostrar-Exp }
         $ui.BtnAbrir.IsEnabled = $true
         Varrer-Pasta
         if ($S.Ok) {
@@ -1347,6 +1433,135 @@ $timer.Add_Tick({
             $ui.Status.Foreground = Pincel '#EF6B61'
         }
     }
+})
+
+# ---------------------------------------------------------------------------- aba Builds experimentais
+# Pré-releases victory-exp-<commit> do ajcorrea/Victory-NVIDIA: victory.exe já compilado pelo GitHub Actions
+# a partir da branch victory-exp (oficial + PRs). Instala em <pasta>\VIctory-NVIDIA-exp, sem Rust nem VS.
+$listaExp = {
+    param($X)
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $cab = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/vnd.github+json' }
+        $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/ajcorrea/Victory-NVIDIA/releases?per_page=30' -Headers $cab -TimeoutSec 15
+        $itens = @()
+        foreach ($r in @($rel)) {
+            if ($r.draft -or $r.tag_name -notlike 'victory-exp-*') { continue }
+            $arqs = @{}
+            foreach ($a in @($r.assets)) { $arqs[$a.name] = $a.browser_download_url }
+            if (-not $arqs['build.json']) { continue }
+            try {
+                # o GitHub entrega o asset como octet-stream: lê como texto e converte
+                $w = Invoke-WebRequest -Uri $arqs['build.json'] -Headers @{ 'User-Agent' = 'AJCorrea-Instalador' } -TimeoutSec 15 -UseBasicParsing
+                $txt = if ($w.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($w.Content) } else { [string]$w.Content }
+                $b = $txt.TrimStart([char]0xFEFF) | ConvertFrom-Json
+            } catch { continue }
+            $itens += @{ Info = $b; Arquivos = $arqs; Pagina = $r.html_url; Data = ([datetime]$r.published_at).ToLocalTime() }
+            if ($itens.Count -ge 5) { break }
+        }
+        $X.Itens = $itens; $X.Ok = $true
+    } catch { $X.Ok = $false; $X.Erro = $_.Exception.Message }
+    $X.Done = $true
+}
+$X = [hashtable]::Synchronized(@{ Done = $false })
+function Destino-Exp { Destino-Atual }
+function Exp-Instalada {
+    $m = Join-Path (Destino-Exp) 'build-exp.json'
+    if (Test-Path -LiteralPath $m) { try { return (Get-Content -LiteralPath $m -Raw | ConvertFrom-Json) } catch {} }
+    return $null
+}
+function Carregar-Exp {
+    $ui.ExpStatus.Text = 'Procurando builds no GitHub...'
+    $ui.ListaExp.Children.Clear()
+    $X.Clear(); $X.Done = $false
+    $rs4 = [runspacefactory]::CreateRunspace(); $rs4.Open()
+    $j4 = [powershell]::Create(); $j4.Runspace = $rs4
+    [void]$j4.AddScript($listaExp.ToString()).AddArgument($X)
+    [void]$j4.BeginInvoke()
+    $timerExp.Start()
+}
+function Texto-Exp([string]$t, [string]$cor = '#E9EEF5', [int]$tam = 12, [string]$fonte = $null) {
+    $tb = New-Object Windows.Controls.TextBlock
+    $tb.Text = $t; $tb.FontSize = $tam; $tb.Foreground = Pincel $cor; $tb.TextWrapping = 'Wrap'; $tb.VerticalAlignment = 'Center'
+    if ($fonte) { $tb.FontFamily = $fonte }
+    $tb
+}
+function Mostrar-Exp {
+    $ui.ListaExp.Children.Clear()
+    $inst = Exp-Instalada
+    if (-not $X.Ok) { $ui.ExpStatus.Text = "Não foi possível ler as builds no GitHub: $($X.Erro)"; return }
+    if (-not $X.Itens -or $X.Itens.Count -eq 0) { $ui.ExpStatus.Text = 'Nenhuma build experimental publicada ainda.'; return }
+    $ui.ExpStatus.Text = if ($inst) { "Em uso: $($inst.nome). Oficial guardado." } else { 'Troca só o victory.exe; o oficial fica guardado.' }
+    $ui.BtnExpVoltar.Visibility = $(if ($inst) { 'Visible' } else { 'Collapsed' })
+    $primeira = $true
+    foreach ($it in $X.Itens) {
+        $b = $it.Info
+        $eInst = $inst -and $inst.commit -eq $b.commit
+        $card = New-Object Windows.Controls.Border
+        $card.CornerRadius = 8; $card.BorderThickness = 1; $card.Padding = '10,8'; $card.Margin = '0,0,0,8'
+        $card.BorderBrush = Pincel $(if ($eInst -or ($primeira -and -not $inst)) { '#F2A93B' } else { '#2F3B4D' })
+        $sp = New-Object Windows.Controls.StackPanel
+        # linha 1: commit, data, base, selo
+        $g1 = New-Object Windows.Controls.DockPanel
+        $selo = $null
+        if ($eInst) { $selo = @('instalada', '#123524', '#57C891') } elseif ($primeira) { $selo = @('mais nova', '#3A2C10', '#F2A93B') }
+        if ($selo) {
+            $seloB = New-Object Windows.Controls.Border
+            $seloB.CornerRadius = 5; $seloB.Padding = '7,1'; $seloB.Background = Pincel $selo[1]
+            $seloB.Child = Texto-Exp $selo[0] $selo[2] 11
+            [Windows.Controls.DockPanel]::SetDock($seloB, 'Right'); [void]$g1.Children.Add($seloB)
+        }
+        $l1 = New-Object Windows.Controls.StackPanel; $l1.Orientation = 'Horizontal'
+        [void]$l1.Children.Add((Texto-Exp $b.nome '#E9EEF5' 14 'Cascadia Mono, Consolas'))
+        $t = Texto-Exp ('  {0:dd/MM/yyyy} · base oficial {1}' -f $it.Data, ([string]$b.base).Substring(0, 7)) '#93A1B5' 11
+        [void]$l1.Children.Add($t)
+        [void]$g1.Children.Add($l1)
+        [void]$sp.Children.Add($g1)
+        # linha 2 e 3: PRs e teste
+        $prs = (@($b.prs) | ForEach-Object { "#$_" }) -join ' · '
+        $l2 = Texto-Exp "PRs  $prs" '#C9D3E0' 12; $l2.Margin = '0,5,0,0'; [void]$sp.Children.Add($l2)
+        $teste = if ($b.testada) { $b.testada } else { 'ainda não' }
+        $l3 = Texto-Exp "Testada  $teste" '#C9D3E0' 12; $l3.Margin = '0,2,0,0'; [void]$sp.Children.Add($l3)
+        if ($b.observacao) { $l4 = Texto-Exp $b.observacao '#6E7D92' 11; $l4.Margin = '0,2,0,0'; [void]$sp.Children.Add($l4) }
+        # botões
+        $g2 = New-Object Windows.Controls.DockPanel; $g2.Margin = '0,8,0,0'
+        $bt = New-Object Windows.Controls.StackPanel; $bt.Orientation = 'Horizontal'
+        [Windows.Controls.DockPanel]::SetDock($bt, 'Right')
+        $ver = New-Object Windows.Controls.Button
+        $ver.Content = 'Ver PRs'; $ver.Style = $win.FindResource('Botao'); $ver.Padding = '10,4'; $ver.FontSize = 12; $ver.Margin = '0,0,6,0'
+        $ver.Tag = $it.Pagina; $ver.Add_Click({ param($o) Start-Process $o.Tag })
+        [void]$bt.Children.Add($ver)
+        $ins = New-Object Windows.Controls.Button
+        $ins.Content = $(if ($eInst) { 'Reinstalar' } else { 'Instalar esta build' })
+        $ins.Style = $win.FindResource($(if ($eInst) { 'Botao' } else { 'Primario' })); $ins.Padding = '12,4'; $ins.FontSize = 12
+        $ins.Tag = $it; $ins.IsEnabled = -not $S.Running
+        $ins.Add_Click({ param($o) Iniciar-Instalacao $o.Tag })
+        [void]$bt.Children.Add($ins)
+        [void]$g2.Children.Add($bt)
+        $h = ([string]$b.exe_sha256)
+        if ($h.Length -ge 8) { [void]$g2.Children.Add((Texto-Exp ('SHA-256 {0}…{1}' -f $h.Substring(0, 4), $h.Substring($h.Length - 4)) '#6E7D92' 11 'Cascadia Mono, Consolas')) }
+        [void]$sp.Children.Add($g2)
+        $card.Child = $sp
+        [void]$ui.ListaExp.Children.Add($card)
+        $primeira = $false
+    }
+}
+$timerExp = New-Object Windows.Threading.DispatcherTimer
+$timerExp.Interval = [TimeSpan]::FromMilliseconds(300)
+$timerExp.Add_Tick({ if ($X.Done) { $timerExp.Stop(); Mostrar-Exp } })
+$ui.BtnExpAtualizar.Add_Click({ Carregar-Exp })
+$ui.BtnExpVoltar.Add_Click({
+    if ($S.Running) { return }
+    $d = Destino-Atual
+    $exe = Join-Path $d 'target\release\victory.exe'
+    $copia = Join-Path $d 'target\release\victory-oficial.exe'
+    if (-not (Test-Path -LiteralPath $copia)) { $ui.ExpStatus.Text = 'Não achei o victory-oficial.exe: use Atualizar e compilar na aba Instalação.'; return }
+    try {
+        Copy-Item -LiteralPath $copia -Destination $exe -Force
+        Remove-Item -LiteralPath (Join-Path $d 'build-exp.json') -Force
+        $ui.Status.Text = 'Versão oficial de volta.'; $ui.Status.Foreground = Pincel '#57C891'
+        Mostrar-Exp; Varrer-Pasta
+    } catch { $ui.ExpStatus.Text = "Não deu para voltar: $($_.Exception.Message) (o jogo está aberto?)" }
 })
 
 # salva o log da tela, com um cabeçalho do PC e da versão (útil para pedir ajuda)
