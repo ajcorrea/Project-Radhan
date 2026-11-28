@@ -10,7 +10,27 @@
 
 **[⬇ Baixar o Instalador-VIctory.exe](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory.exe)** · Windows 10/11 · [todas as versões](https://github.com/ajcorrea/Victory-NVIDIA/releases)
 
-Prefere o código? **[⬇ Script (zip)](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory-script.zip)**: extraia e dê dois cliques em `Instalador.cmd`. É o mesmo programa do exe, em PowerShell legível.
+### Sem o exe: pelo PowerShell
+
+É o mesmo programa do exe, em PowerShell legível. Escolha uma das três formas:
+
+**1. Uma linha, direto da internet.** Abra o PowerShell (não precisa ser administrador) e cole:
+```powershell
+irm https://raw.githubusercontent.com/ajcorrea/Victory-NVIDIA/main/instalador/web.ps1 | iex
+```
+O [`web.ps1`](instalador/web.ps1) baixa o `instalar-victory.ps1` da última release para `%TEMP%\Instalador-VIctory`,
+confere o SHA-256 com o `SHA256SUMS.txt` da release e abre a tela no Windows PowerShell (modo STA, que a interface
+exige). Para ler antes de rodar: `irm https://raw.githubusercontent.com/ajcorrea/Victory-NVIDIA/main/instalador/web.ps1`.
+
+**2. Baixando o script.** Baixe o **[Instalador-VIctory-script.zip](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory-script.zip)**,
+extraia e dê dois cliques em `Instalador.cmd`.
+
+**3. Pelo terminal**, na pasta onde está o `instalar-victory.ps1`:
+```powershell
+powershell -STA -NoProfile -ExecutionPolicy Bypass -File .\instalar-victory.ps1
+# opcional: já com as pastas
+powershell -STA -NoProfile -ExecutionPolicy Bypass -File .\instalar-victory.ps1 -Pasta C:\Victory -Jogo 'C:\MeuDump\Jogo'
+```
 
 Prepara o ambiente inteiro e compila o VIctory-NVIDIA:
 - instala pelo winget o que faltar (Git, Rust e o compilador C++);
@@ -37,7 +57,7 @@ Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256   # tem que dar o SHA-25
 **Código e build.** O código do instalador está em [`instalador/`](instalador/) (GPL-3.0). O exe é gerado pelo
 GitHub Actions ([`instalador.yml`](.github/workflows/instalador.yml)) a cada versão nova em `instalador/VERSION`, e sai publicado em
 [Releases](https://github.com/ajcorrea/Victory-NVIDIA/releases) junto com o SHA-256. Também dá para rodar direto o
-script (`instalador\Instalador.cmd`) ou gerar o exe no seu PC (`instalador\gerar-exe.cmd`).
+script pelo PowerShell (acima).
 
 **Assinatura.** A assinatura de código gratuita pela [SignPath Foundation](https://signpath.org) está sendo solicitada;
 ver a [política de assinatura de código](CODE_SIGNING_POLICY.md).

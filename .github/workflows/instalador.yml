@@ -46,7 +46,17 @@ jobs:
 
       - name: Gerar o exe (ps2exe)
         shell: powershell
-        run: .\instalador\gerar-exe.ps1 -CI -Versao '${{ steps.versao.outputs.arquivo }}'
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Install-Module -Name ps2exe -Scope CurrentUser -Force -AllowClobber
+          Import-Module ps2exe
+          Write-Host "ps2exe $((Get-Module ps2exe).Version)"
+          Invoke-ps2exe -inputFile instalador\instalar-victory.ps1 -outputFile instalador\Instalador-VIctory.exe `
+            -iconFile instalador\AJCorrea.ico -noConsole -noOutput -STA `
+            -title 'Instalador VIctory-NVIDIA' -description 'Instalador do VIctory-NVIDIA - AJCorrea' `
+            -company 'AJCorrea' -product 'Instalador VIctory-NVIDIA' `
+            -copyright 'AJCorrea - github.com/ajcorrea/Victory-NVIDIA (GPL-3.0)' -version '${{ steps.versao.outputs.arquivo }}'
+          if (-not (Test-Path instalador\Instalador-VIctory.exe)) { throw 'o ps2exe não gerou o exe' }
 
       - name: Guardar o exe sem assinatura
         id: upload
@@ -75,8 +85,8 @@ jobs:
           $exe = if (Test-Path assinado/Instalador-VIctory.exe) { 'assinado/Instalador-VIctory.exe' } else { 'instalador/Instalador-VIctory.exe' }
           Copy-Item $exe dist/Instalador-VIctory.exe
           # o script também, para quem prefere ler e rodar o código em vez do exe
-          Copy-Item instalador/instalar-victory.ps1, instalador/Instalador.cmd, instalador/AJCorrea.ico dist/
-          Compress-Archive -Path dist/instalar-victory.ps1, dist/Instalador.cmd, dist/AJCorrea.ico -DestinationPath dist/Instalador-VIctory-script.zip -Force
+          Copy-Item instalador/instalar-victory.ps1, instalador/Instalador.cmd dist/
+          Compress-Archive -Path dist/instalar-victory.ps1, dist/Instalador.cmd -DestinationPath dist/Instalador-VIctory-script.zip -Force
           $hash = (Get-FileHash dist/Instalador-VIctory.exe -Algorithm SHA256).Hash
           $hashPs1 = (Get-FileHash dist/instalar-victory.ps1 -Algorithm SHA256).Hash
           $hashZip = (Get-FileHash dist/Instalador-VIctory-script.zip -Algorithm SHA256).Hash
@@ -93,7 +103,7 @@ jobs:
           | Arquivo | ``Instalador-VIctory.exe`` |
           | SHA-256 | ``$hash`` |
           | Script (alternativa ao exe) | ``instalar-victory.ps1``: ``$hashPs1`` |
-          | Script + atalho + ícone (zip) | ``Instalador-VIctory-script.zip``: ``$hashZip`` |
+          | Script + atalho (zip) | ``Instalador-VIctory-script.zip``: ``$hashZip`` |
           | Assinatura | $assinado |
           | Gerado | GitHub Actions, a partir de ``$env:GITHUB_SHA`` (ps2exe ``-noConsole -noOutput -STA``) |
 
