@@ -375,7 +375,7 @@ function Detectar-PC {
                 <TextBlock Text="Pastas" Style="{StaticResource Titulo}"/>
                 <Grid x:Name="Pastas">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="24"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="24"/><RowDefinition Height="30"/><RowDefinition Height="34"/></Grid.RowDefinitions>
                   <TextBlock Text="Instalar em" Style="{StaticResource Rotulo}"/>
                   <TextBox Grid.Column="1" x:Name="TxtPasta" Style="{StaticResource Campo}" Margin="0,0,6,0" Height="30"/>
                   <Button Grid.Column="2" x:Name="BtnPasta" Content="…" Style="{StaticResource Botao}" Width="34" Height="30" Padding="0" ToolTip="Escolher pasta"/>
@@ -387,6 +387,9 @@ function Detectar-PC {
                              VerticalAlignment="Top" TextTrimming="CharacterEllipsis"/>
                   <CheckBox Grid.Row="3" Grid.Column="1" x:Name="Preload" Content="Preparar shaders (evita travadas)" Style="{StaticResource Caixa}"
                             VerticalAlignment="Center" ToolTip="victory.exe preload: 30 min ou mais na 1ª vez"/>
+                  <Button Grid.Row="4" Grid.Column="1" x:Name="BtnVerificar" Content="Verificar arquivos" Style="{StaticResource Botao}"
+                          HorizontalAlignment="Left" VerticalAlignment="Center" Padding="10,3" FontSize="11"
+                          ToolTip="Confere os arquivos do jogo com um dump que funciona (SHA-256): básica ou completa"/>
                 </Grid>
                 <TextBlock x:Name="Erro" Foreground="#EF6B61" FontSize="12" TextWrapping="Wrap" Margin="92,4,0,0" Visibility="Collapsed"/>
                 <TextBlock x:Name="ResumoPerfil" Foreground="{StaticResource Suave}" FontSize="12" TextWrapping="Wrap" Margin="0,14,0,0" Cursor="Hand"
@@ -539,7 +542,7 @@ foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', '
     'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
     'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar',
     'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois', 'BtnSalvarLog',
-    'AbaExp', 'PainelExp', 'ListaExp', 'ExpStatus', 'BtnExpAtualizar', 'BtnExpVoltar', 'BtnLogsJogo') {
+    'AbaExp', 'PainelExp', 'ListaExp', 'ExpStatus', 'BtnExpAtualizar', 'BtnExpVoltar', 'BtnLogsJogo', 'BtnVerificar') {
     $ui[$n] = $win.FindName($n)
 }
 $conv = New-Object Windows.Media.BrushConverter
@@ -1592,6 +1595,170 @@ $ui.BtnExpVoltar.Add_Click({
         $ui.Status.Text = 'Versão oficial de volta.'; $ui.Status.Foreground = Pincel '#57C891'
         Mostrar-Exp; Varrer-Pasta
     } catch { $ui.ExpStatus.Text = "Não deu para voltar: $($_.Exception.Message) (o jogo está aberto?)" }
+})
+
+# ---------------------------------------------------------------------------- verificar arquivos do jogo (integridade)
+# Referência: instalador/integridade.json do repositório (SHA-256 de um dump que funciona), por versão do jogo.
+# Básica = "basico"; completa = "basico" + "demais". Só lê os arquivos.
+$UrlIntegridade = 'https://raw.githubusercontent.com/ajcorrea/Victory-NVIDIA/main/instalador/integridade.json'
+function Escrever-Log([string]$t, [string]$tipo = 'info') {
+    $prefixo = switch ($tipo) { 'ok' { '✓ ' } 'warn' { '! ' } 'fail' { '✗ ' } 'out' { '  ' } default { '· ' } }
+    $ui.Log.AppendText($prefixo + $t + "`r`n"); $ui.Log.ScrollToEnd()
+}
+$V = [hashtable]::Synchronized(@{ Done = $true; Cancelar = $false; Fila = [Collections.Queue]::Synchronized((New-Object Collections.Queue)) })
+$verifica = {
+    param($V, [string]$raiz, $itens, [string]$modo)
+    function Diz([string]$t, [string]$tipo = 'info') { $V.Fila.Enqueue(@($t, $tipo)) }
+    try {
+        $ini = Get-Date
+        $total = 0; foreach ($i in $itens) { $total += [int64]$i.bytes }
+        # 1) tamanhos de todos, na hora
+        $paraHash = New-Object Collections.Generic.List[object]
+        $faltam = 0; $tamanho = 0
+        foreach ($i in $itens) {
+            $p = Join-Path $raiz $i.nome
+            if (-not [IO.File]::Exists($p)) { Diz "FALTA      $($i.nome)" 'fail'; $faltam++; continue }
+            $len = (New-Object IO.FileInfo $p).Length
+            if ($len -ne [int64]$i.bytes) { Diz ("TAMANHO    {0}  (tem {1:N0}, esperado {2:N0} bytes)" -f $i.nome, $len, [int64]$i.bytes) 'fail'; $tamanho++; continue }
+            $paraHash.Add($i)
+        }
+        Diz ("Tamanhos conferidos: {0} de {1} arquivos batem; calculando o SHA-256 deles..." -f $paraHash.Count, $itens.Count)
+        # 2) SHA-256 (CNG: usa as instruções SHA da CPU), com progresso e cancelamento dentro do arquivo
+        $alvo = 0; foreach ($i in $paraHash) { $alvo += [int64]$i.bytes }
+        $lido = 0; $ok = 0; $diferente = 0
+        $buf = New-Object byte[] (4MB)
+        foreach ($i in $paraHash) {
+            if ($V.Cancelar) { break }
+            $V.Arquivo = $i.nome
+            try { $sha = New-Object Security.Cryptography.SHA256Cng } catch { $sha = [Security.Cryptography.SHA256]::Create() }
+            $fs = New-Object IO.FileStream((Join-Path $raiz $i.nome), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read, 1MB, [IO.FileOptions]::SequentialScan)
+            try {
+                while (($n = $fs.Read($buf, 0, $buf.Length)) -gt 0) {
+                    [void]$sha.TransformBlock($buf, 0, $n, $null, 0)
+                    $lido += $n
+                    $V.Pct = if ($alvo) { 100.0 * $lido / $alvo } else { 100 }
+                    $seg = ((Get-Date) - $ini).TotalSeconds
+                    $V.Vel = if ($seg -gt 0.5) { $lido / 1MB / $seg } else { 0 }
+                    if ($V.Cancelar) { break }
+                }
+                if ($V.Cancelar) { break }
+                [void]$sha.TransformFinalBlock($buf, 0, 0)
+                $h = ([BitConverter]::ToString($sha.Hash)).Replace('-', '')
+            } finally { $fs.Dispose(); $sha.Dispose() }
+            if ($h -eq ([string]$i.sha256).ToUpper()) { $ok++; Diz "OK         $($i.nome)" 'out' }
+            else { $diferente++; Diz "DIFERENTE  $($i.nome)  (o conteúdo não bate com a referência)" 'fail' }
+        }
+        $min = ((Get-Date) - $ini).TotalMinutes
+        $V.Resumo = '{0}: {1} ok, {2} faltando, {3} com tamanho diferente, {4} com conteúdo diferente ({5:N1} min)' -f $modo, $ok, $faltam, $tamanho, $diferente, $min
+        $V.Problemas = $faltam + $tamanho + $diferente
+        if ($V.Cancelar) { Diz "Verificação cancelada. $($V.Resumo)" 'warn' }
+        elseif ($V.Problemas) {
+            Diz $V.Resumo 'fail'
+            Diz 'Há arquivos diferentes do dump de referência: baixe ou copie de novo os que aparecem acima.' 'warn'
+        } else { Diz $V.Resumo 'ok'; Diz 'Os arquivos batem com o dump de referência.' 'ok' }
+    } catch { Diz "Não deu para verificar: $($_.Exception.Message)" 'fail' }
+    $V.Done = $true
+}
+function Versao-Jogo([string]$raiz) {
+    $m = Join-Path $raiz 'appxmanifest.xml'
+    if (-not (Test-Path -LiteralPath $m)) { return $null }
+    try { ([xml](Get-Content -LiteralPath $m -Raw)).Package.Identity.Version } catch { $null }
+}
+# janela de escolha: básica ou completa
+function Escolher-Verificacao([string]$ver, $ref) {
+    $nb = @($ref.basico.PSObject.Properties).Count
+    $gb = [double]$ref.resumo.bytes / 1GB
+    [xml]$x = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Verificar arquivos do jogo" SizeToContent="WidthAndHeight" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+        Background="#222C3B" Foreground="#E9EEF5" FontFamily="Segoe UI" FontSize="12">
+  <StackPanel Margin="18,16" Width="380">
+    <TextBlock Text="Verificar arquivos do jogo" FontSize="15" FontWeight="SemiBold"/>
+    <TextBlock Text="Versão $ver · referência de $($script:refIntegridade.atualizado)" Foreground="#93A1B5" Margin="0,2,0,12"/>
+    <RadioButton x:Name="OpBasica" GroupName="m" IsChecked="True" Foreground="#E9EEF5" Margin="0,0,0,8">
+      <StackPanel>
+        <TextBlock><Run Text="Básica" FontWeight="SemiBold"/><Run Text=" · $nb arquivos principais, cerca de 1 min"/></TextBlock>
+        <TextBlock Text="Exe, shaders e pacotes pequenos. Pega a maioria dos problemas." Foreground="#93A1B5" FontSize="11"/>
+      </StackPanel>
+    </RadioButton>
+    <RadioButton x:Name="OpCompleta" GroupName="m" Foreground="#E9EEF5">
+      <StackPanel>
+        <TextBlock><Run Text="Completa" FontWeight="SemiBold"/><Run Text=" · $($ref.resumo.arquivos) arquivos, $('{0:N0}' -f $gb) GB"/></TextBlock>
+        <TextBlock Text="Pode demorar de alguns minutos (SSD) a mais de 1 hora (HD)." Foreground="#F2A93B" FontSize="11"/>
+      </StackPanel>
+    </RadioButton>
+    <TextBlock Text="Só lê os arquivos. O tamanho de todos é conferido primeiro, na hora." Foreground="#6E7D92" FontSize="11" Margin="0,10,0,12"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="Cancela" Content="Cancelar" Padding="12,4" Margin="0,0,6,0" IsCancel="True"/>
+      <Button x:Name="Ok" Content="Verificar" Padding="14,4" IsDefault="True" Background="#F2A93B" Foreground="#2A1A00" BorderThickness="0"/>
+    </StackPanel>
+  </StackPanel>
+</Window>
+"@
+    $w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
+    $w.Owner = $win
+    $w.FindName('Ok').Add_Click({ $w.DialogResult = $true })
+    if (-not $w.ShowDialog()) { return $null }
+    if ($w.FindName('OpCompleta').IsChecked) { 'completa' } else { 'basica' }
+}
+$timerVer = New-Object Windows.Threading.DispatcherTimer
+$timerVer.Interval = [TimeSpan]::FromMilliseconds(250)
+$timerVer.Add_Tick({
+    while ($V.Fila.Count -gt 0) { $l = $V.Fila.Dequeue(); Escrever-Log $l[0] $l[1] }
+    $ui.Barra.Value = [math]::Min(100, [double]$V.Pct)
+    if ($V.Arquivo) { $ui.Status.Text = ('Verificando {0} ({1:N0} MB/s)...' -f $V.Arquivo, [double]$V.Vel); $ui.Status.Foreground = Pincel '#93A1B5' }
+    if ($V.Done) {
+        $timerVer.Stop()
+        $S.Running = $false
+        foreach ($n in 'TxtPasta', 'BtnPasta', 'TxtJogo', 'BtnJogo', 'Preload', 'BtnInstalar', 'Opcoes', 'BtnSalvar', 'BtnPadrao', 'BtnAtuInst', 'ListaExp', 'BtnExpAtualizar', 'BtnExpVoltar', 'BtnJogar', 'BtnAbrir') { $ui[$n].IsEnabled = $true }
+        $ui.BtnVerificar.Content = 'Verificar arquivos'
+        $ui.Status.Text = if ($V.Resumo) { $V.Resumo } else { 'Verificação terminada.' }
+        $ui.Status.Foreground = Pincel $(if ($V.Problemas) { '#EF6B61' } else { '#57C891' })
+        $ui.BtnVerificar.ToolTip = "Última verificação: $($ui.Status.Text)"
+        Varrer-Pasta
+    }
+})
+$ui.BtnVerificar.Add_Click({
+    if (-not $V.Done) { $V.Cancelar = $true; $ui.BtnVerificar.Content = 'Cancelando...'; return }
+    if ($S.Running) { return }
+    $raiz = $ui.TxtJogo.Text.Trim().Trim('"').TrimEnd('\')
+    if (-not $raiz -or -not (Test-Path -LiteralPath (Join-Path $raiz 'game_scarlett_master.exe'))) {
+        $ui.Status.Text = 'Escolha antes a pasta do jogo (com o game_scarlett_master.exe).'; $ui.Status.Foreground = Pincel '#EF6B61'; return
+    }
+    $ver = Versao-Jogo $raiz
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $local = Join-Path $AppDir 'integridade.json'   # uma referência ao lado do instalador tem prioridade (teste, sem internet)
+        if (Test-Path -LiteralPath $local) { $txt = [IO.File]::ReadAllText($local) }
+        else {
+            $w = Invoke-WebRequest -Uri "$UrlIntegridade`?t=$([DateTime]::UtcNow.Ticks)" -UseBasicParsing -TimeoutSec 15
+            $txt = if ($w.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($w.Content) } else { [string]$w.Content }
+        }
+        $script:refIntegridade = $txt.TrimStart([char]0xFEFF) | ConvertFrom-Json
+    } catch { $ui.Status.Text = "Não deu para baixar a referência: $($_.Exception.Message)"; $ui.Status.Foreground = Pincel '#EF6B61'; return }
+    $ref = if ($ver) { $script:refIntegridade.versoes.$ver } else { $null }
+    if (-not $ref) {
+        $tem = (@($script:refIntegridade.versoes.PSObject.Properties) | ForEach-Object Name) -join ', '
+        [void][Windows.MessageBox]::Show("Ainda não há referência para a versão $(if ($ver) { $ver } else { 'deste jogo' }).`nVersões com referência: $tem.", 'AJCorrea · Instalador', 'OK', 'Information')
+        return
+    }
+    $modo = Escolher-Verificacao $ver $ref
+    if (-not $modo) { return }
+    $itens = New-Object Collections.Generic.List[object]
+    $listas = if ($modo -eq 'completa') { @($ref.basico, $ref.demais) } else { @($ref.basico) }
+    foreach ($lista in $listas) { foreach ($p in $lista.PSObject.Properties) { $itens.Add([pscustomobject]@{ nome = $p.Name; bytes = [int64]$p.Value.bytes; sha256 = $p.Value.sha256 }) } }
+    $rotulo = if ($modo -eq 'completa') { 'Verificação completa' } else { 'Verificação básica' }
+    Escrever-Log "$rotulo dos arquivos do jogo (versão $ver, $($itens.Count) arquivos) em $raiz" 'info'
+    $S.Running = $true
+    foreach ($n in 'TxtPasta', 'BtnPasta', 'TxtJogo', 'BtnJogo', 'Preload', 'BtnInstalar', 'Opcoes', 'BtnSalvar', 'BtnPadrao', 'BtnAtuInst', 'ListaExp', 'BtnExpAtualizar', 'BtnExpVoltar', 'BtnJogar', 'BtnAbrir') { $ui[$n].IsEnabled = $false }
+    $ui.BtnVerificar.Content = 'Cancelar verificação'
+    $ui.Barra.Value = 0
+    $V.Done = $false; $V.Cancelar = $false; $V.Pct = 0; $V.Vel = 0; $V.Arquivo = $null; $V.Resumo = $null; $V.Problemas = 0; $V.Fila.Clear()
+    $rs5 = [runspacefactory]::CreateRunspace(); $rs5.Open()
+    $j5 = [powershell]::Create(); $j5.Runspace = $rs5
+    [void]$j5.AddScript($verifica.ToString()).AddArgument($V).AddArgument($raiz).AddArgument($itens.ToArray()).AddArgument($rotulo)
+    [void]$j5.BeginInvoke()
+    $timerVer.Start()
 })
 
 # ---------------------------------------------------------------------------- logs do jogo (VIctory)
