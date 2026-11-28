@@ -1,5 +1,8 @@
 # VIctory-NVIDIA — guia de estudo
 
+> [!IMPORTANT]
+> **Antes de usar, leia [Entenda a estrutura: projetos, builds e launchers](ENTENDA.md).**
+
 > Repositório: <https://github.com/trustno1-coder/VIctory-NVIDIA> (commit `29d8dbf`, 27/11/2026)
 > Clone local: `C:\Estudo\VIctory-NVIDIA`
 > Autor do guia: Claude, para Alexandre Jeronimo Correa — 27/11/2026
