@@ -248,6 +248,68 @@ principal; a GPU, ocupada por cerca de 41 ms, vem logo depois.
 - Contador no canto da tela: `FPS: 28.4  FG: 170.4`.
 - O FSR 3 precisa das DLLs do AMD FidelityFX SDK (`amd_fidelityfx_loader_dx12.dll`, `amd_fidelityfx_framegeneration_dx12.dll`), que não vêm no repositório.
 
+### 8.1 Onde baixar as DLLs do FSR 3 (RTX 20/30 e outras placas)
+
+As DLLs são da AMD, assinadas digitalmente por ela, e ficam no repositório oficial do
+**AMD FidelityFX SDK**: <https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK>.
+A versão testada é a **v2.4.0**, na pasta `Kits/FidelityFX/signedbin/`:
+
+| Arquivo | Link direto (v2.4.0) | SHA-256 |
+|---|---|---|
+| `amd_fidelityfx_loader_dx12.dll` (39 KB) | [baixar](https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_loader_dx12.dll) | `E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB` |
+| `amd_fidelityfx_framegeneration_dx12.dll` (29,7 MB) | [baixar](https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/signedbin/amd_fidelityfx_framegeneration_dx12.dll) | `E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6` |
+| Licença da AMD | [license.md](https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX/docs/license.md) | — |
+
+Coloque as duas DLLs em **`<pasta do VIctory-NVIDIA>\amd-sdk\FidelityFX\bin\`**, que é onde o
+launcher procura (ou indique outra pasta com `VICTORY_FIDELITYFX_DIR`).
+
+Formas mais fáceis:
+- **Nas versões novas do VIctory-NVIDIA**: dois cliques no `Get-AMD-FSR.cmd` na pasta do repositório.
+  Ele baixa da AMD e confere o SHA-256.
+- **Manual**: baixe pelos links acima e confira no PowerShell:
+  ```powershell
+  Get-FileHash .\amd-sdk\FidelityFX\bin\*.dll -Algorithm SHA256
+  Get-AuthenticodeSignature .\amd-sdk\FidelityFX\bin\*.dll | ft Status, SignerCertificate -AutoSize   # Status = Valid
+  ```
+- No log da partida deve aparecer: `FSR 3 frame generation: AMD's FidelityFX DLLs loaded (signatures valid)`.
+
+> **"DLLs originais da NVIDIA" para frame generation não servem na série 20/30.** São as mesmas DLLs do
+> Streamline (`nvidia-sdk\`), e o próprio Streamline desliga o DLSS FG nessas placas:
+> `Disabling DLSS-G since it is not supported on current hardware`. Na série 20/30, as opções são o FSR 3
+> ou o MFG Unlocker, um mod de terceiros que não é testado pelo projeto.
+
+### 8.2 O que foi aprendido numa RTX 3060 Ti 8 GB (Ryzen 7 7800X3D, 32 GB)
+
+Medições dos logs das partidas (`%LOCALAPPDATA%\victory\logs`):
+
+| Configuração | FPS renderizado | GPU / frame | CPU (preparo) / frame | VRAM em uso / limite |
+|---|---|---|---|---|
+| Series X, DLSS Balanced, FSR 3 | ~20 | ~24 ms | ~16 ms | 6882 / 6729 MB (estoura) |
+| Series X, DLSS Performance, 1080p | ~17–22 | ~17–29 ms | ~21 ms | 6884 / 6669 MB (estoura) |
+| Series S, DLSS falhando (override) | ~17–21 | ~18–25 ms | ~21 ms | 6181 / 6530 MB |
+| **Series S, DLSS Quality, FSR 3** | **~23** (45–49 com FG) | ~10–15 ms | ~19–23 ms | ~6450 / 6800 MB |
+
+Conclusões:
+- **Com 8 GB de VRAM, use o perfil Series S.** No Series X a VRAM estoura e as texturas ficam na fila (pop-in).
+- **O limite é a CPU, não a GPU**: a placa trabalha só ~10–15 ms dos ~43 ms de cada frame. Baixar a resolução
+  quase não muda o FPS.
+- **NVIDIA App**: em *Gráficos → Configurações globais*, deixe **"Substituição do DLSS – Modo de Super
+  Resolution"** em *"Usar a configuração do aplicativo 3D"*. Um override como *Equilibrado (58%)* faz o
+  DLSS falhar no Series S (`no DLSS mode takes a [1280, 720] render for a [1920, 1080] output`).
+- **Rode `victory.exe preload <pasta do jogo>`** uma vez, e de novo depois de cada atualização do VIctory
+  (o tradutor muda e o cache é refeito). Com o preload, a fila de texturas caiu 78%, e o tempo de frame
+  mediano foi de 46,5 para 35,5 ms.
+- **Áreas pretas sem ray tracing**: no F1, coloque **LIGHT ESTIMATE = 1**, ou use
+  `-More @{VICTORY_AMBIENT='1'}`. Ligar o ray tracing ("SLOW, BROKEN") custa muita CPU: numa RTX 5080
+  foi de 35 para 23,5 fps, com a imagem pior.
+- **Não use Series S + DLAA (1080)**: o jogo para na inicialização (assert `0x80000003`, "Game Init").
+- **Para usar `-More @{...}`**, chame o `play-foxhound.ps1` dentro da própria sessão do PowerShell. Pelo
+  `powershell -File`, a hashtable chega como texto e dá erro:
+  ```powershell
+  Set-ExecutionPolicy -Scope Process Bypass -Force
+  .\scripts\play-foxhound.ps1 -Exe 'C:\Estudo\Jogo\game_scarlett_master.exe' -FrameGen -FgType fsr -SeriesS -Dlss quality -More @{VICTORY_AMBIENT='1'}
+  ```
+
 ---
 
 ## 9. Requisitos
@@ -256,6 +318,7 @@ principal; a GPU, ocupada por cerca de 41 ms, vem logo depois.
 - **32 GB de RAM** ou mais, **SSD**
 - NVIDIA **GeForce RTX** com driver recente
   - Frame generation: RTX 40 ou mais nova, com **Agendamento de GPU acelerado por hardware** ligado
+    (DLSS FG); RTX 20/30 usam o **FSR 3** da AMD ([seção 8.1](#81-onde-baixar-as-dlls-do-fsr-3-rtx-2030-e-outras-placas))
 - [Rust](https://rustup.rs) (o toolchain 1.98.1 é instalado automaticamente pelo `rust-toolchain.toml`)
 - **Visual Studio Build Tools** com "Desktop development with C++"
 - **O seu próprio dump** da build v1.0.2.1 do Xbox Series (a pasta que contém `game_scarlett_master.exe`)
