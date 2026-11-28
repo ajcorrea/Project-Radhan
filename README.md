@@ -6,6 +6,34 @@
 
 ---
 
+## Instalador gráfico (AJCorrea)
+
+**[⬇ Baixar o Instalador-VIctory.exe](https://github.com/ajcorrea/Victory-NVIDIA/raw/main/instalador/Instalador-VIctory.exe)** · 151 KB · Windows 10/11
+
+Prepara o ambiente inteiro e compila o VIctory-NVIDIA:
+- instala pelo winget o que faltar (Git, Rust e o compilador C++);
+- baixa o código do trustno1-coder;
+- baixa os arquivos da NVIDIA (DLSS) e da AMD (FSR 3), conferindo a assinatura digital;
+- compila, roda o preload dos shaders e cria o `jogar.cmd`.
+
+Ele detecta a placa (RTX 20/30 já vem com FSR 3 e Series S), avisa quando sai versão nova e tem uma aba com as principais opções do menu F1. **Não inclui nem baixa nenhum arquivo do jogo.**
+
+| | |
+|---|---|
+| SHA-256 | `87A9CA5CABF189E83661B8A9CE9606FF0AC53138805D7915A108C02E8C93424B` ([SHA256SUMS.txt](instalador/SHA256SUMS.txt)) |
+| VirusTotal | laudo pendente |
+| Gerado com | [ps2exe](https://github.com/MScholtes/PS2EXE) 1.0.18 (`-noConsole -noOutput -STA`), a partir de um script PowerShell + WPF |
+
+```powershell
+Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256   # tem que dar o SHA-256 acima
+```
+
+> O exe **não é assinado**: o SmartScreen pode mostrar "Editor desconhecido" (*Mais informações* → *Executar assim
+> mesmo*). Executáveis do ps2exe às vezes são marcados como **falso positivo** por antivírus. Confira o SHA-256 e o
+> laudo do VirusTotal antes de executar.
+
+---
+
 ## Sumário
 
 1. [O que é](#1-o-que-é)
