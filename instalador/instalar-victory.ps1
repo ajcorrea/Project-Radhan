@@ -497,8 +497,12 @@ function Detectar-PC {
         <TextBox x:Name="Log" Height="176" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="11"
                  Background="Transparent" Foreground="#B8C4D4" BorderThickness="0" Padding="0"
                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
-        <Button Grid.Column="1" x:Name="BtnSalvarLog" Content="Salvar log" Style="{StaticResource Botao}" Padding="10,4"
-                FontSize="12" VerticalAlignment="Top" Margin="10,0,0,0" ToolTip="Salvar o log num arquivo (para enviar a quem for ajudar)"/>
+        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Top">
+          <Button x:Name="BtnSalvarLog" Content="Salvar log" Style="{StaticResource Botao}" Padding="10,4" FontSize="12"
+                  ToolTip="Salva o log do instalador e um resumo do último log do jogo (para enviar a quem for ajudar)"/>
+          <Button x:Name="BtnLogsJogo" Content="Logs do jogo" Style="{StaticResource Botao}" Padding="10,4" FontSize="12" Margin="0,6,0,0"
+                  ToolTip="Abre a pasta dos logs do VIctory (%LOCALAPPDATA%\victory\logs)"/>
+        </StackPanel>
       </Grid>
     </Border>
 
@@ -535,7 +539,7 @@ foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', '
     'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
     'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar',
     'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois', 'BtnSalvarLog',
-    'AbaExp', 'PainelExp', 'ListaExp', 'ExpStatus', 'BtnExpAtualizar', 'BtnExpVoltar') {
+    'AbaExp', 'PainelExp', 'ListaExp', 'ExpStatus', 'BtnExpAtualizar', 'BtnExpVoltar', 'BtnLogsJogo') {
     $ui[$n] = $win.FindName($n)
 }
 $conv = New-Object Windows.Media.BrushConverter
@@ -839,7 +843,7 @@ $varredura = {
         $local = (git -C $dest rev-parse HEAD 2>$null) -join ''
         $cab = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/vnd.github+json' }
         try {
-            $cmp = Invoke-RestMethod -Uri "https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/compare/$local...main" -Headers $cab -TimeoutSec 10
+            $cmp = Invoke-RestMethod -Uri "https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/compare/$local...main?t=$([DateTime]::UtcNow.Ticks)" -Headers $cab -TimeoutSec 10
             $res.Atras = [int]$cmp.ahead_by
             if ($res.Atras -gt 0) {
                 $ult = $cmp.commits[-1].commit
@@ -895,6 +899,7 @@ $R = [hashtable]::Synchronized(@{ Done = $false; Gen = 0 })
 function Destino-Atual { Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA' }
 function Varrer-Pasta {
     if ($S.Running) { return }
+    try { Atualizar-DicaLogs } catch {}
     $p = $ui.TxtPasta.Text.Trim().Trim('"')
     if (-not $p -or -not [IO.Path]::IsPathRooted($p)) { return }
     $R.Gen++; $R.Done = $false
@@ -1128,9 +1133,10 @@ $worker = {
         if ($pasta) { $psi.WorkingDirectory = $pasta }
         $p = [Diagnostics.Process]::Start($psi)
         $S.Proc = $p
+        $script:saida = New-Object Collections.Generic.List[string]
         while ($null -ne ($l = $p.StandardOutput.ReadLine())) {
             $l = $l -replace '\x1b\[[0-9;]*[A-Za-z]', ''
-            if ($l.Trim()) { Log ('  ' + $l) 'out' }
+            if ($l.Trim()) { Log ('  ' + $l) 'out'; $script:saida.Add($l) }
         }
         $p.WaitForExit()
         $S.Proc = $null
@@ -1293,6 +1299,18 @@ $worker = {
             Etapa 4 'run'
             Log 'Preparando os shaders (preload). Pode levar 30 min ou mais; se fechar, continua de onde parou.'
             $cod = Rodar $exe "preload `"$($C.Jogo)`"" $dest
+            # o que a saída do preload diz
+            foreach ($l in $script:saida) {
+                if ($l -match '(\d+) shaders in the cache, (\d+) do not translate') {
+                    $tot = [int]$Matches[1]; $nao = [int]$Matches[2]
+                    if ($nao -gt 1000 -or $nao -gt $tot * 0.05) {
+                        Log "$nao de $tot shaders não traduzem (o normal é ~240). Confira a versão do jogo e, se o cache de shaders veio de outro PC, apague %LOCALAPPDATA%\victory\cache\shaders e rode de novo." 'warn'
+                    }
+                }
+                if ($l -match '^\s*0 pipelines known') {
+                    Log 'Nenhum pipeline conhecido ainda: o preload só prepara o que o jogo já usou. Jogue uma vez (alguns minutos) e depois instale de novo com "Preparar shaders" marcado.' 'warn'
+                }
+            }
             if ($cod -eq 0) { Log 'Preload concluído' 'ok'; Etapa 4 'ok' } else {
                 Log "O preload terminou com código $cod; dá para rodar de novo." 'warn'
                 Log 'Se apareceu "Shader Model 6.6": no Windows 10 falta o Direct3D 12 da Microsoft (instale de novo para baixar); no Windows 11, atualize o driver da NVIDIA.' 'warn'
@@ -1576,9 +1594,68 @@ $ui.BtnExpVoltar.Add_Click({
     } catch { $ui.ExpStatus.Text = "Não deu para voltar: $($_.Exception.Message) (o jogo está aberto?)" }
 })
 
-# salva o log da tela, com um cabeçalho do PC e da versão (útil para pedir ajuda)
+# ---------------------------------------------------------------------------- logs do jogo (VIctory)
+$PastaLogsJogo = Join-Path $env:LOCALAPPDATA 'victory\logs'
+function Ultimo-LogJogo {
+    if (-not (Test-Path -LiteralPath $PastaLogsJogo)) { return $null }
+    Get-ChildItem -LiteralPath $PastaLogsJogo -Filter 'victory-*.log' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+}
+# resumo de um log do VIctory: duração, tempo de quadro, travadas, memória, avisos e erros
+function Resumo-LogJogo($arq) {
+    $esc = [char]27
+    $ini = $null; $fim = $null; $cabecalho = $null
+    $med = New-Object Collections.Generic.List[double]
+    $quadros = 0; $acima100 = 0; $pressao = 0; $semEspaco = 0
+    $avisos = @{}; $erros = @{}
+    foreach ($l in [IO.File]::ReadLines($arq.FullName)) {
+        if ($l.IndexOf($esc) -ge 0) { $l = $l -replace '\x1b\[[0-9;]*m', '' }
+        if (-not $cabecalho -and $l.StartsWith('# console=')) { $cabecalho = $l.Substring(0, [math]::Min(220, $l.Length)) }
+        if ($l.Length -gt 27 -and $l[4] -eq '-' -and $l[10] -eq 'T') {
+            $ts = $l.Substring(0, 19); if (-not $ini) { $ini = $ts }; $fim = $ts
+        }
+        if ($l -match 'frame times: (\d+) frames, median ([\d.]+) ms.*; (\d+) over 50 ms, (\d+) over 100') {
+            $m = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture)
+            if ($m -gt 10) { $med.Add($m); $quadros += [int]$Matches[1]; $acima100 += [int]$Matches[4] }
+        } elseif ($l -match '\s(WARN|ERROR)\s+(\S+?):?\s+(.*)$') {
+            $chave = ($Matches[2] + ': ' + ($Matches[3] -replace '\d+', 'N')); $chave = $chave.Substring(0, [math]::Min(130, $chave.Length))
+            $alvo = if ($Matches[1] -eq 'ERROR') { $erros } else { $avisos }
+            $alvo[$chave] = 1 + [int]$alvo[$chave]
+            if ($l -match 'host memory pressure') { $pressao++ }
+            if ($l -match 'no room for more') { $semEspaco++ }
+        }
+    }
+    $s = New-Object Collections.Generic.List[string]
+    $s.Add("Log do jogo: $($arq.Name)  ($([math]::Round($arq.Length / 1MB, 1)) MB)")
+    if ($ini) { $s.Add("Sessão: $ini -> $fim (UTC)") }
+    if ($cabecalho) { $s.Add($cabecalho) }
+    if ($med.Count) {
+        $o = $med.ToArray(); [Array]::Sort($o)
+        $s.Add(('Tempo de quadro: mediana {0:N1} ms (p25 {1:N1}, p75 {2:N1}), {3} quadros, {4:N2}% acima de 100 ms' -f $o[[int]($o.Length / 2)], $o[[int]($o.Length / 4)], $o[[int](3 * $o.Length / 4)], $quadros, (100.0 * $acima100 / [math]::Max(1, $quadros))))
+    }
+    if ($pressao) { $s.Add("Memória do PC apertada (host memory pressure): $pressao vez(es)") }
+    if ($semEspaco) { $s.Add("VRAM cheia (texturas esperando): $semEspaco vez(es)") }
+    foreach ($par in @(@('Erros', $erros), @('Avisos', $avisos))) {
+        $h = $par[1]
+        if ($h.Count) {
+            $s.Add("$($par[0]) ($(($h.Values | Measure-Object -Sum).Sum)):")
+            $h.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 8 | ForEach-Object { $s.Add(('  {0,5}  {1}' -f $_.Value, $_.Key)) }
+        }
+    }
+    $s -join "`r`n"
+}
+$ui.BtnLogsJogo.Add_Click({
+    if (Test-Path -LiteralPath $PastaLogsJogo) { Start-Process explorer.exe $PastaLogsJogo }
+    else { $ui.Status.Text = 'O jogo ainda não gravou nenhum log.'; $ui.Status.Foreground = Pincel '#93A1B5' }
+})
+function Atualizar-DicaLogs {
+    $u = Ultimo-LogJogo
+    $ui.BtnLogsJogo.ToolTip = if ($u) { "Último: $($u.Name) ($($u.LastWriteTime.ToString('dd/MM HH:mm')), $([math]::Round($u.Length / 1MB, 1)) MB)" } else { 'O jogo ainda não gravou nenhum log.' }
+}
+
+# salva o log da tela, com um cabeçalho do PC e da versão e o resumo do último log do jogo
 $ui.BtnSalvarLog.Add_Click({
-    if (-not $ui.Log.Text.Trim()) { $ui.Status.Text = 'O log está vazio.'; $ui.Status.Foreground = Pincel '#93A1B5'; return }
+    $ultimo = Ultimo-LogJogo
+    if (-not $ui.Log.Text.Trim() -and -not $ultimo) { $ui.Status.Text = 'Não há log para salvar ainda.'; $ui.Status.Foreground = Pincel '#93A1B5'; return }
     $d = New-Object Microsoft.Win32.SaveFileDialog
     $d.Title = 'Salvar o log'
     $d.Filter = 'Log (*.log)|*.log|Texto (*.txt)|*.txt'
@@ -1592,6 +1669,11 @@ $ui.BtnSalvarLog.Add_Click({
         "Pasta: $($ui.TxtPasta.Text) | Jogo: $($ui.TxtJogo.Text)",
         ('-' * 80), ''
     ) -join "`r`n"
+    if ($ultimo) {
+        $ui.Status.Text = 'Lendo o log do jogo...'; $ui.Status.Foreground = Pincel '#93A1B5'
+        $win.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Background)
+        try { $cab += (Resumo-LogJogo $ultimo) + "`r`n" + ('-' * 80) + "`r`n`r`n" } catch { $cab += "Log do jogo: não deu para ler $($ultimo.Name) ($($_.Exception.Message))`r`n`r`n" }
+    }
     try {
         [IO.File]::WriteAllText($d.FileName, $cab + ($ui.Log.Text -replace "(?<!`r)`n", "`r`n"), (New-Object Text.UTF8Encoding $true))
         $ui.Status.Text = "Log salvo em $($d.FileName)"; $ui.Status.Foreground = Pincel '#57C891'
