@@ -8,7 +8,7 @@
 
 ## Instalador gráfico (AJCorrea)
 
-**[⬇ Baixar o Instalador-VIctory.exe](https://github.com/ajcorrea/Victory-NVIDIA/raw/main/instalador/Instalador-VIctory.exe)** · 151 KB · Windows 10/11
+**[⬇ Baixar o Instalador-VIctory.exe](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory.exe)** · Windows 10/11 · [todas as versões](https://github.com/ajcorrea/Victory-NVIDIA/releases)
 
 Prepara o ambiente inteiro e compila o VIctory-NVIDIA:
 - instala pelo winget o que faltar (Git, Rust e o compilador C++);
@@ -20,12 +20,12 @@ Ele detecta a placa (RTX 20/30 já vem com FSR 3 e Series S), avisa quando sai v
 
 | | |
 |---|---|
-| SHA-256 | `87A9CA5CABF189E83661B8A9CE9606FF0AC53138805D7915A108C02E8C93424B` ([SHA256SUMS.txt](instalador/SHA256SUMS.txt)) |
-| VirusTotal | [laudo](https://www.virustotal.com/gui/file/87a9ca5cabf189e83661b8a9ce9606ff0ac53138805d7915a108c02e8c93424b): 4 detecções, todas heurísticas ou de aprendizado de máquina (Bkav, Malwarebytes, SecureAge e SentinelOne), típicas de exe gerado pelo ps2exe sem assinatura |
-| Gerado com | [ps2exe](https://github.com/MScholtes/PS2EXE) 1.0.18 (`-noConsole -noOutput -STA`), a partir de um script PowerShell + WPF |
+| SHA-256 | nas notas de cada [release](https://github.com/ajcorrea/Victory-NVIDIA/releases) e no `SHA256SUMS.txt` que vem junto |
+| VirusTotal | antes de assinado, o exe teve 4 detecções, todas heurísticas ou de aprendizado de máquina (Bkav, Malwarebytes, SecureAge e SentinelOne), típicas de exe gerado pelo ps2exe sem assinatura |
+| Gerado com | [ps2exe](https://github.com/MScholtes/PS2EXE) 1.0.18 (`-noConsole -noOutput -STA`), a partir de um script PowerShell + WPF, no GitHub Actions |
 
 ```powershell
-Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256   # tem que dar o SHA-256 acima
+Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256   # tem que dar o SHA-256 da release
 ```
 
 > O exe **ainda não é assinado**: o SmartScreen pode mostrar "Editor desconhecido" (*Mais informações* → *Executar
