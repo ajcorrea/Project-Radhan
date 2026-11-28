@@ -1,0 +1,107 @@
+# Gera o Instalador-VIctory.exe (ps2exe) num Windows do GitHub, assina pela SignPath (quando configurada)
+# e publica uma release com o exe e o SHA-256.
+#
+# Publicar uma versão:  git tag instalador-v1.0.1 && git push origin instalador-v1.0.1
+# Só gerar (sem release): Actions > Instalador (exe) > Run workflow
+#
+# Assinatura (SignPath Foundation), depois da aprovação do projeto:
+#   Settings > Secrets and variables > Actions
+#     secret   SIGNPATH_API_TOKEN
+#     variable SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_POLICY_SLUG
+#   Sem o secret, o exe sai sem assinatura (o passo de assinatura é pulado).
+name: Instalador (exe)
+
+on:
+  push:
+    tags: ['instalador-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      ASSINAR: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão
+        id: versao
+        shell: pwsh
+        run: |
+          $v = '1.0.0'
+          if ($env:GITHUB_REF_NAME -like 'instalador-v*') { $v = $env:GITHUB_REF_NAME -replace '^instalador-v', '' }
+          "versao=$v" >> $env:GITHUB_OUTPUT
+          "arquivo=$v.0" >> $env:GITHUB_OUTPUT
+
+      - name: Gerar o exe (ps2exe)
+        shell: powershell
+        run: .\instalador\gerar-exe.ps1 -CI -Versao '${{ steps.versao.outputs.arquivo }}'
+
+      - name: Guardar o exe sem assinatura
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Instalador-VIctory-sem-assinatura
+          path: instalador/Instalador-VIctory.exe
+          if-no-files-found: error
+
+      - name: Assinar (SignPath Foundation)
+        if: env.ASSINAR == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: assinado
+
+      - name: Preparar arquivos
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $exe = if (Test-Path assinado/Instalador-VIctory.exe) { 'assinado/Instalador-VIctory.exe' } else { 'instalador/Instalador-VIctory.exe' }
+          Copy-Item $exe dist/Instalador-VIctory.exe
+          $hash = (Get-FileHash dist/Instalador-VIctory.exe -Algorithm SHA256).Hash
+          "$hash  Instalador-VIctory.exe" | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          $assinatura = (Get-AuthenticodeSignature dist/Instalador-VIctory.exe)
+          $assinado = if ($assinatura.Status -eq 'Valid') { "Assinado: $($assinatura.SignerCertificate.Subject)" } else { 'Sem assinatura digital.' }
+          @"
+          Instalador gráfico do **VIctory-NVIDIA** (Windows 10/11), por **AJCorrea**.
+
+          | | |
+          |---|---|
+          | Arquivo | ``Instalador-VIctory.exe`` |
+          | SHA-256 | ``$hash`` |
+          | Assinatura | $assinado |
+          | Gerado | GitHub Actions, a partir de ``$env:GITHUB_SHA`` (ps2exe ``-noConsole -noOutput -STA``) |
+
+          Conferir: ``Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256``
+
+          Nenhum arquivo do jogo é incluído ou baixado: você precisa do seu próprio dump.
+          Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org) (quando assinado).
+          "@ -replace '(?m)^ {10}', '' | Set-Content dist/notas.md -Encoding utf8
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Guardar o resultado
+        uses: actions/upload-artifact@v4
+        with:
+          name: Instalador-VIctory
+          path: |
+            dist/Instalador-VIctory.exe
+            dist/SHA256SUMS.txt
+
+      - name: Publicar a release
+        if: startsWith(github.ref, 'refs/tags/instalador-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Instalador VIctory-NVIDIA v${{ steps.versao.outputs.versao }}
+          body_path: dist/notas.md
+          files: |
+            dist/Instalador-VIctory.exe
+            dist/SHA256SUMS.txt

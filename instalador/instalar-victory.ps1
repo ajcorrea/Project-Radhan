@@ -1,0 +1,1319 @@
+﻿<#
+  instalar-victory.ps1 - instalador gráfico do VIctory-NVIDIA (Windows PowerShell 5.1+, WPF)
+  AJCorrea - https://github.com/ajcorrea/Victory-NVIDIA
+  Projeto: https://github.com/trustno1-coder/VIctory-NVIDIA (GPL-3.0)
+
+  Faz, em ordem: ferramentas (Git, Rust, C++) -> código -> arquivos NVIDIA/AMD -> compilação
+  -> preload dos shaders -> jogar.cmd. Detecta a placa: RTX 20/30 já vem com FSR 3 + Series S.
+  Nenhum arquivo do jogo é baixado: use o SEU próprio dump.
+
+  Abrir: dois cliques em Instalador.cmd, ou
+    powershell -STA -ExecutionPolicy Bypass -File .\instalar-victory.ps1 [-Pasta C:\VIctory] [-Jogo 'D:\Dump\Jogo']
+#>
+param(
+    [string]$Pasta = 'C:\Victory',
+    [string]$Jogo = ''
+)
+
+# Pasta do programa: a do .ps1, ou a do .exe gerado pelo ps2exe (lá $PSScriptRoot fica vazio)
+$AppDir = if ($PSScriptRoot) { $PSScriptRoot } else { [AppDomain]::CurrentDomain.BaseDirectory.TrimEnd('\') }
+
+# WPF exige STA (o .exe do ps2exe já é STA; o .ps1 é reaberto com -STA se preciso)
+if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA' -and $PSCommandPath) {
+    $a = @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Pasta', "`"$Pasta`"")
+    if ($Jogo) { $a += @('-Jogo', "`"$Jogo`"") }
+    Start-Process powershell.exe -ArgumentList $a
+    exit
+}
+
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
+Add-Type -Namespace VicUi -Name Native -MemberDefinition @'
+[DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+[DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint feature);
+'@
+
+$GitHub = 'https://github.com/ajcorrea/Victory-NVIDIA'
+$Upstream = 'https://github.com/trustno1-coder/VIctory-NVIDIA'
+
+# ============================================================================ detecção do PC
+function Detectar-PC {
+    $r = @{ Serie = 0; VramGB = 0; Gpu = 'Nenhuma NVIDIA encontrada'; Avx2 = $true }
+    $so = Get-CimInstance Win32_OperatingSystem
+    $r.Build = [int]$so.BuildNumber
+    $r.Windows = ($so.Caption -replace 'Microsoft ', '') + " ($($so.BuildNumber))"
+    $pentes = (Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue | Measure-Object Capacity -Sum).Sum
+    if (-not $pentes) { $pentes = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory }
+    $r.RamGB = [math]::Round($pentes / 1GB)
+    $r.Cpu = ((Get-CimInstance Win32_Processor | Select-Object -First 1).Name -replace '\s+', ' ').Trim()
+    try { $r.Avx2 = [VicUi.Native]::IsProcessorFeaturePresent(40) } catch {}
+    $g = Get-CimInstance Win32_VideoController | Where-Object { $_.Name -like '*NVIDIA*' } | Select-Object -First 1
+    if ($g) {
+        $r.Gpu = ($g.Name -replace 'NVIDIA ', '' -replace 'GeForce ', '').Trim()
+        if ($g.Name -match 'RTX\s*(\d)(\d)\d\d') { $r.Serie = [int]"$($Matches[1])0" }
+        $k = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+        Get-ChildItem $k -ErrorAction SilentlyContinue | ForEach-Object {
+            $p = Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue
+            if ($p -and $p.DriverDesc -like '*NVIDIA*' -and $p.'HardwareInformation.qwMemorySize') {
+                $r.VramGB = [math]::Round([double]$p.'HardwareInformation.qwMemorySize' / 1GB)
+            }
+        }
+    }
+    $r
+}
+
+# ============================================================================ tela (XAML)
+[xml]$xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AJCorrea · Instalador VIctory-NVIDIA" Width="960" SizeToContent="Height"
+        ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Background="#19212D" Foreground="#E9EEF5"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" UseLayoutRounding="True">
+  <Window.Resources>
+    <SolidColorBrush x:Key="Painel" Color="#222C3B"/>
+    <SolidColorBrush x:Key="Linha" Color="#2F3B4D"/>
+    <SolidColorBrush x:Key="Suave" Color="#93A1B5"/>
+    <SolidColorBrush x:Key="Ambar" Color="#F2A93B"/>
+    <SolidColorBrush x:Key="SobreAmbar" Color="#2A1A00"/>
+
+    <Style x:Key="Titulo" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,0,0,10"/>
+    </Style>
+    <Style x:Key="Rotulo" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Suave}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="Valor" TargetType="TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+
+    <Style x:Key="Seg" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#C9D3E0"/>
+      <Setter Property="Padding" Value="11,5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="b" Background="Transparent" BorderBrush="{StaticResource Linha}" BorderThickness="1"
+                    CornerRadius="6" Padding="{TemplateBinding Padding}" Margin="0,0,5,0">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="BorderBrush" Value="#5A6B82"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{StaticResource Ambar}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Ambar}"/>
+                <Setter Property="Foreground" Value="{StaticResource SobreAmbar}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="b" Property="BorderBrush" Value="#E9EEF5"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="b" Property="Opacity" Value="0.4"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="SegP" TargetType="RadioButton" BasedOn="{StaticResource Seg}">
+      <Setter Property="Padding" Value="8,3"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style x:Key="Caixa" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#E9EEF5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <StackPanel Orientation="Horizontal" Background="Transparent">
+              <Border x:Name="q" Width="16" Height="16" CornerRadius="4" BorderThickness="1"
+                      BorderBrush="#5A6B82" Background="Transparent" VerticalAlignment="Center">
+                <Path x:Name="v" Data="M 3.5,8 L 6.5,11 L 12.5,4.5" Stroke="{StaticResource SobreAmbar}"
+                      StrokeThickness="2" Visibility="Collapsed"/>
+              </Border>
+              <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="q" Property="Background" Value="{StaticResource Ambar}"/>
+                <Setter TargetName="q" Property="BorderBrush" Value="{StaticResource Ambar}"/>
+                <Setter TargetName="v" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="q" Property="BorderBrush" Value="#E9EEF5"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Campo" TargetType="TextBox">
+      <Setter Property="Background" Value="#19212D"/>
+      <Setter Property="Foreground" Value="#E9EEF5"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Linha}"/>
+      <Setter Property="CaretBrush" Value="#E9EEF5"/>
+      <Setter Property="Padding" Value="6,5"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+
+    <Style x:Key="Botao" TargetType="Button">
+      <Setter Property="Foreground" Value="#E9EEF5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Linha}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="BorderBrush" Value="#5A6B82"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="b" Property="BorderBrush" Value="#E9EEF5"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="b" Property="Opacity" Value="0.4"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Primario" TargetType="Button" BasedOn="{StaticResource Botao}">
+      <Setter Property="Background" Value="{StaticResource Ambar}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Ambar}"/>
+      <Setter Property="Foreground" Value="{StaticResource SobreAmbar}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Padding" Value="12,9"/>
+    </Style>
+    <!-- barras de rolagem finas, no padrão da tela -->
+    <Style x:Key="PolegarFino" TargetType="Thumb">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb">
+            <Border x:Name="t" CornerRadius="3" Background="#3A475A"/>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="t" Property="Background" Value="#5A6B82"/></Trigger>
+              <Trigger Property="IsDragging" Value="True"><Setter TargetName="t" Property="Background" Value="#F2A93B"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="TrilhoInvisivel" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Width" Value="8"/>
+      <Setter Property="MinWidth" Value="8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Grid Background="Transparent">
+              <Track x:Name="PART_Track" IsDirectionReversed="True" Margin="1,3">
+                <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource TrilhoInvisivel}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+                <Track.Thumb><Thumb Style="{StaticResource PolegarFino}"/></Track.Thumb>
+                <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource TrilhoInvisivel}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+              </Track>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Horizontal">
+          <Setter Property="Width" Value="Auto"/>
+          <Setter Property="MinWidth" Value="0"/>
+          <Setter Property="Height" Value="8"/>
+          <Setter Property="MinHeight" Value="8"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ScrollBar">
+                <Grid Background="Transparent">
+                  <Track x:Name="PART_Track" Margin="3,1">
+                    <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource TrilhoInvisivel}" Command="ScrollBar.PageLeftCommand"/></Track.DecreaseRepeatButton>
+                    <Track.Thumb><Thumb Style="{StaticResource PolegarFino}"/></Track.Thumb>
+                    <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource TrilhoInvisivel}" Command="ScrollBar.PageRightCommand"/></Track.IncreaseRepeatButton>
+                  </Track>
+                </Grid>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+
+  <Grid Margin="22,18,22,14">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <!-- cabeçalho: logo AJCorrea + GitHub -->
+    <Grid Grid.Row="0" Margin="0,0,0,16">
+      <StackPanel Orientation="Horizontal">
+        <Grid Width="42" Height="42">
+          <Border CornerRadius="10" Background="{StaticResource Ambar}"/>
+          <TextBlock Text="AJ" FontFamily="Segoe UI Variable Display, Segoe UI" FontWeight="Bold" FontSize="18"
+                     Foreground="{StaticResource SobreAmbar}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-5,0,0"/>
+          <Path Data="M 7,33 C 15,28 25,37 35,30" Stroke="{StaticResource SobreAmbar}" StrokeThickness="1.8"
+                StrokeStartLineCap="Round" StrokeEndLineCap="Round" Opacity="0.6"/>
+          <Ellipse Width="4" Height="4" Fill="{StaticResource SobreAmbar}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="33,28,0,0"/>
+        </Grid>
+        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="AJCorrea" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold"/>
+          <TextBlock Text="Instalador do VIctory-NVIDIA" Foreground="{StaticResource Suave}" Margin="0,1,0,0"/>
+        </StackPanel>
+      </StackPanel>
+      <TextBlock x:Name="LinkGit" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand"
+                 Foreground="{StaticResource Ambar}" ToolTip="Abrir no navegador">
+        <Run Text="github.com/ajcorrea/Victory-NVIDIA"/>
+      </TextBlock>
+    </Grid>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="408"/>
+        <ColumnDefinition Width="16"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+
+      <!-- esquerda: abas Instalação / Opções do jogo -->
+      <Border Grid.Column="0" Background="{StaticResource Painel}" CornerRadius="10" Padding="18,14,18,16">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+            <RadioButton x:Name="AbaInst" GroupName="aba" Content="Instalação" Style="{StaticResource Seg}" IsChecked="True"/>
+            <RadioButton x:Name="AbaJogo" GroupName="aba" Content="Opções do jogo" Style="{StaticResource Seg}"/>
+          </StackPanel>
+          <Grid Grid.Row="1">
+            <!-- aba Instalação -->
+            <Grid x:Name="PainelInst">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <StackPanel>
+                <TextBlock Text="Seu PC" Style="{StaticResource Titulo}"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/></Grid.RowDefinitions>
+                  <TextBlock Grid.Row="0" Text="Placa" Style="{StaticResource Rotulo}"/>
+                  <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal">
+                    <TextBlock x:Name="PcGpu" Style="{StaticResource Valor}" FontWeight="SemiBold"/>
+                    <Border x:Name="PcSerie" CornerRadius="4" Background="#3A2C10" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="PcSerieTxt" Foreground="{StaticResource Ambar}" FontSize="11"/>
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Grid.Row="1" Text="Processador" Style="{StaticResource Rotulo}"/>
+                  <TextBlock Grid.Row="1" Grid.Column="1" x:Name="PcCpu" Style="{StaticResource Valor}"/>
+                  <TextBlock Grid.Row="2" Text="Memória" Style="{StaticResource Rotulo}"/>
+                  <TextBlock Grid.Row="2" Grid.Column="1" x:Name="PcRam" Style="{StaticResource Valor}"/>
+                  <TextBlock Grid.Row="3" Text="Windows" Style="{StaticResource Rotulo}"/>
+                  <TextBlock Grid.Row="3" Grid.Column="1" x:Name="PcWin" Style="{StaticResource Valor}"/>
+                </Grid>
+                <Rectangle Height="1" Fill="{StaticResource Linha}" Margin="0,14,0,14"/>
+                <TextBlock Text="Pastas" Style="{StaticResource Titulo}"/>
+                <Grid x:Name="Pastas">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="24"/><RowDefinition Height="30"/></Grid.RowDefinitions>
+                  <TextBlock Text="Instalar em" Style="{StaticResource Rotulo}"/>
+                  <TextBox Grid.Column="1" x:Name="TxtPasta" Style="{StaticResource Campo}" Margin="0,0,6,0" Height="30"/>
+                  <Button Grid.Column="2" x:Name="BtnPasta" Content="…" Style="{StaticResource Botao}" Width="34" Height="30" Padding="0" ToolTip="Escolher pasta"/>
+                  <TextBlock Grid.Row="1" Text="Seu jogo" Style="{StaticResource Rotulo}"/>
+                  <TextBox Grid.Row="1" Grid.Column="1" x:Name="TxtJogo" Style="{StaticResource Campo}" Margin="0,0,6,0" Height="30"
+                           ToolTip="Pasta do SEU dump, com game_scarlett_master.exe (opcional)"/>
+                  <Button Grid.Row="1" Grid.Column="2" x:Name="BtnJogo" Content="…" Style="{StaticResource Botao}" Width="34" Height="30" Padding="0" ToolTip="Escolher pasta"/>
+                  <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="JogoInfo" FontSize="11" Foreground="{StaticResource Suave}"
+                             VerticalAlignment="Top" TextTrimming="CharacterEllipsis"/>
+                  <CheckBox Grid.Row="3" Grid.Column="1" x:Name="Preload" Content="Preparar shaders (evita travadas)" Style="{StaticResource Caixa}"
+                            VerticalAlignment="Center" ToolTip="victory.exe preload: 30 min ou mais na 1ª vez"/>
+                </Grid>
+                <TextBlock x:Name="Erro" Foreground="#EF6B61" FontSize="12" TextWrapping="Wrap" Margin="92,4,0,0" Visibility="Collapsed"/>
+                <TextBlock x:Name="ResumoPerfil" Foreground="{StaticResource Suave}" FontSize="12" TextWrapping="Wrap" Margin="0,14,0,0" Cursor="Hand"
+                           ToolTip="Mudar na aba Opções do jogo"/>
+              </StackPanel>
+              <Button Grid.Row="2" x:Name="BtnInstalar" Content="Instalar" Style="{StaticResource Primario}" Margin="0,12,0,0"/>
+            </Grid>
+            <!-- aba Opções do jogo (as mesmas do F1, gravadas em victory-settings.txt) -->
+            <Grid x:Name="PainelJogo" Visibility="Hidden">
+              <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+              <StackPanel x:Name="Opcoes"/>
+              <Grid Grid.Row="2" Margin="0,12,0,0">
+                <TextBlock x:Name="OpcNota" Foreground="{StaticResource Suave}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,200,0" ToolTip="Arquivo: victory-settings.txt na pasta da instalação; o menu F1 lê e grava o mesmo."/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Button x:Name="BtnPadrao" Content="Sugerido" Style="{StaticResource Botao}" Margin="0,0,8,0" ToolTip="Voltar ao perfil sugerido para a sua placa"/>
+                  <Button x:Name="BtnSalvar" Content="Salvar opções" Style="{StaticResource Primario}" FontSize="13" Padding="14,6"/>
+                </StackPanel>
+              </Grid>
+            </Grid>
+          </Grid>
+        </Grid>
+      </Border>
+
+      <!-- direita: etapas, progresso, log -->
+      <Border Grid.Column="2" Background="{StaticResource Painel}" CornerRadius="10" Padding="18,16">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <Grid Grid.Row="0">
+            <TextBlock Text="Nesta pasta" Style="{StaticResource Titulo}"/>
+            <Border x:Name="InstSelo" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="4" Padding="7,1" Background="#2F3B4D">
+              <TextBlock x:Name="InstEstado" FontSize="11" Foreground="#93A1B5" Text="procurando..."/>
+            </Border>
+          </Grid>
+          <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="12"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border Grid.Row="3" Grid.ColumnSpan="3" x:Name="AvisoNovo" Visibility="Collapsed" Margin="0,12,0,0" CornerRadius="6"
+                    Background="#3A2C10" BorderBrush="#F2A93B" BorderThickness="1" Padding="10,6">
+              <TextBlock x:Name="AvisoTxt" Foreground="#F2A93B" FontSize="12" TextWrapping="Wrap"/>
+            </Border>
+            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+              <TextBlock x:Name="InstVersao" FontSize="15" FontWeight="SemiBold" Text="—" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="InstVersaoSub" Foreground="{StaticResource Suave}" FontSize="11" Text="versão do código" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Margin="0,0,8,0">
+              <TextBlock x:Name="InstExe" FontSize="15" FontWeight="SemiBold" Text="—"/>
+              <TextBlock x:Name="InstExeSub" Foreground="{StaticResource Suave}" FontSize="11" Text="victory.exe compilado"/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock x:Name="InstArq" FontSize="15" FontWeight="SemiBold" Text="—"/>
+              <TextBlock Foreground="{StaticResource Suave}" FontSize="11" Text="arquivos NVIDIA / AMD"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,8,0" ToolTip="Shaders do jogo já traduzidos (cache compartilhado por todas as instalações)">
+              <TextBlock x:Name="CacheShaders" FontSize="15" FontWeight="SemiBold" Text="—"/>
+              <TextBlock x:Name="CacheShadersMb" Foreground="{StaticResource Suave}" FontSize="11" Text="shaders traduzidos"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,8,0" x:Name="PipesBox"
+                        ToolTip="Pipelines prontos para o victory.exe desta pasta (o driver guarda por caminho do programa)">
+              <TextBlock x:Name="CachePipes" FontSize="15" FontWeight="SemiBold" Text="—"/>
+              <TextBlock x:Name="CachePipesData" Foreground="{StaticResource Suave}" FontSize="11" Text="pipelines prontos"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Grid.Column="2" ToolTip="Cache de shaders do driver NVIDIA (%LOCALAPPDATA%\NVIDIA\DXCache)">
+              <TextBlock x:Name="CacheDriver" FontSize="15" FontWeight="SemiBold" Text="—"/>
+              <TextBlock Foreground="{StaticResource Suave}" FontSize="11" Text="cache do driver NVIDIA"/>
+            </StackPanel>
+          </Grid>
+          <Rectangle Grid.Row="2" Height="1" Fill="{StaticResource Linha}" Margin="0,14,0,14"/>
+          <TextBlock Grid.Row="3" Text="Etapas" Style="{StaticResource Titulo}"/>
+          <UniformGrid Grid.Row="4" Columns="2" Rows="3" x:Name="Etapas"/>
+          <ProgressBar Grid.Row="5" x:Name="Barra" Height="4" Margin="0,12,0,12" Minimum="0" Maximum="100"
+                       Background="#2F3B4D" Foreground="{StaticResource Ambar}" BorderThickness="0"/>
+          <Grid Grid.Row="7" Margin="0,12,0,0">
+            <TextBlock x:Name="Status" Foreground="{StaticResource Suave}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,180,0"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="BtnAbrir" Content="Abrir pasta" Style="{StaticResource Botao}" Margin="0,0,8,0" IsEnabled="False"/>
+              <Button x:Name="BtnJogar" Content="Jogar" Style="{StaticResource Primario}" Padding="18,6" FontSize="13" IsEnabled="False"/>
+            </StackPanel>
+          </Grid>
+        </Grid>
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="2" Margin="0,16,0,0" Background="{StaticResource Painel}" CornerRadius="10" Padding="14,10,6,10">
+      <TextBox x:Name="Log" Height="176" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" FontSize="11"
+               Background="Transparent" Foreground="#B8C4D4" BorderThickness="0" Padding="0"
+               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+    </Border>
+
+    <TextBlock Grid.Row="3" Margin="0,12,0,0" FontSize="11" Foreground="#6E7D92">
+      <Run Text="Baseado em "/>
+      <Run x:Name="LinkUp" Text="trustno1-coder/VIctory-NVIDIA" Foreground="#93A1B5" Cursor="Hand"/>
+      <Run Text=" (GPL-3.0). Nenhum arquivo do jogo é baixado."/>
+    </TextBlock>
+  </Grid>
+</Window>
+'@
+
+$win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+# ícone da janela: AJCorrea.ico ao lado do programa; no .exe (ps2exe), o ícone embutido nele
+try {
+    $icoArq = Join-Path $AppDir 'AJCorrea.ico'
+    if (Test-Path -LiteralPath $icoArq) {
+        $win.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([Uri]$icoArq)
+    } else {
+        $exeAtual = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+        if ($exeAtual -notmatch '\\(powershell|pwsh|powershell_ise)\.exe$') {
+            Add-Type -AssemblyName System.Drawing
+            $icone = [System.Drawing.Icon]::ExtractAssociatedIcon($exeAtual)
+            $win.Icon = [Windows.Interop.Imaging]::CreateBitmapSourceFromHIcon($icone.Handle, [Windows.Int32Rect]::Empty,
+                [Windows.Media.Imaging.BitmapSizeOptions]::FromEmptyOptions())
+        }
+    }
+} catch {}
+$ui = @{}
+foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', 'PcRam', 'PcWin', 'Pastas',
+    'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
+    'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar') {
+    $ui[$n] = $win.FindName($n)
+}
+$conv = New-Object Windows.Media.BrushConverter
+function Pincel([string]$Hex) { $conv.ConvertFromString($Hex) }
+
+# ---------------------------------------------------------------------------- etapas (sequência)
+$nomesEtapas = @('Ferramentas', 'Código', 'NVIDIA e AMD', 'Compilação', 'Shaders', 'Opções e atalho')
+$pesos = @(15, 10, 10, 40, 20, 5)
+$etapaUi = @()
+for ($i = 0; $i -lt 6; $i++) {
+    $g = New-Object Windows.Controls.Grid
+    $g.Margin = '0,3,12,3'
+    $c1 = New-Object Windows.Controls.ColumnDefinition; $c1.Width = '26'
+    $c2 = New-Object Windows.Controls.ColumnDefinition; $c2.Width = '*'
+    $c3 = New-Object Windows.Controls.ColumnDefinition; $c3.Width = 'Auto'
+    $g.ColumnDefinitions.Add($c1); $g.ColumnDefinitions.Add($c2); $g.ColumnDefinitions.Add($c3)
+    $num = New-Object Windows.Controls.Border
+    $num.Width = 20; $num.Height = 20; $num.CornerRadius = 10; $num.HorizontalAlignment = 'Left'
+    $num.BorderThickness = 1; $num.BorderBrush = Pincel '#3A475A'
+    $t = New-Object Windows.Controls.TextBlock
+    $t.Text = [string]($i + 1); $t.FontSize = 11; $t.HorizontalAlignment = 'Center'; $t.VerticalAlignment = 'Center'
+    $t.Foreground = Pincel '#93A1B5'
+    $num.Child = $t
+    $nome = New-Object Windows.Controls.TextBlock
+    $nome.Text = $nomesEtapas[$i]; $nome.VerticalAlignment = 'Center'
+    [Windows.Controls.Grid]::SetColumn($nome, 1)
+    $st = New-Object Windows.Controls.TextBlock
+    $st.FontSize = 11; $st.VerticalAlignment = 'Center'; $st.Foreground = Pincel '#93A1B5'
+    [Windows.Controls.Grid]::SetColumn($st, 2)
+    $g.Children.Add($num) | Out-Null; $g.Children.Add($nome) | Out-Null; $g.Children.Add($st) | Out-Null
+    $ui.Etapas.Children.Add($g) | Out-Null
+    $etapaUi += , @($num, $t, $st)
+}
+$estilos = @{
+    ''      = @('#3A475A', 'Transparent', '#93A1B5', '')
+    'run'   = @('#F2A93B', '#3A2C10', '#F2A93B', 'em andamento')
+    'ok'    = @('#57C891', '#57C891', '#10301F', 'pronto')
+    'skip'  = @('#3A475A', 'Transparent', '#6E7D92', 'pulado')
+    'fail'  = @('#EF6B61', '#EF6B61', '#3A0F0B', 'falhou')
+}
+function Mostrar-Etapa([int]$i, [string]$estado) {
+    $e = $estilos[$estado]
+    $etapaUi[$i][0].BorderBrush = Pincel $e[0]
+    $etapaUi[$i][0].Background = Pincel $e[1]
+    $etapaUi[$i][1].Foreground = Pincel $e[2]
+    $etapaUi[$i][1].Text = if ($estado -eq 'ok') { [string][char]0x2713 } elseif ($estado -eq 'fail') { '!' } else { [string]($i + 1) }
+    $etapaUi[$i][2].Text = $e[3]
+    $etapaUi[$i][2].Foreground = Pincel $(if ($estado -eq 'fail') { '#EF6B61' } elseif ($estado -eq 'run') { '#F2A93B' } else { '#93A1B5' })
+}
+
+# ---------------------------------------------------------------------------- preencher com o PC
+$pc = Detectar-PC
+$ui.PcGpu.Text = $pc.Gpu
+if ($pc.Serie -ge 20) {
+    $ui.PcSerieTxt.Text = if ($pc.VramGB -gt 0) { "RTX $($pc.Serie) · $($pc.VramGB) GB" } else { "RTX $($pc.Serie)" }
+} else { $ui.PcSerie.Visibility = 'Collapsed' }
+$ui.PcCpu.Text = $pc.Cpu
+$ui.PcRam.Text = "$($pc.RamGB) GB" + $(if ($pc.RamGB -lt 32) { '  (o projeto pede 32 GB)' } else { '' })
+if ($pc.RamGB -lt 32) { $ui.PcRam.Foreground = Pincel '#F2A93B' }
+$ui.PcWin.Text = $pc.Windows
+$ui.PcGpu.ToolTip = $pc.Gpu; $ui.PcCpu.ToolTip = $pc.Cpu
+
+# ---------------------------------------------------------------------------- opções do jogo (as do F1)
+# Cada linha: chave do victory-settings.txt, rótulo, pares valor/texto, valor padrão do launcher.
+# Valor '' = não definido (o padrão do próprio VIctory). O F1 grava e lê o mesmo arquivo.
+$definicoes = @(
+    @{ G = 'Imagem' }
+    @{ K = 'VICTORY_MENU_CONSOLE'; L = 'Console'; V = @('series-s', 'Series S', 'series-x', 'Series X'); D = 'series-x'
+       T = 'Series S: 720p interno, bem menos VRAM. Series X: 1440p, pede mais de 8 GB.' }
+    @{ K = 'VICTORY_MENU_RES'; L = 'Resolução'; V = @('1440', '1440p', '1080to1440', '1080p→1440p', '4k', '4K'); D = '1440'
+       T = 'Só no Series X. No Series S o tamanho segue o modo do DLSS (Quality 720, Balanced 626, Perf. 540).' }
+    @{ K = 'VICTORY_MENU_DLSS'; L = 'DLSS'; V = @('quality', 'Quality', 'balanced', 'Balanced', 'performance', 'Perf.', 'dlaa', 'DLAA', 'off', 'Off'); D = 'quality'
+       T = 'DLAA não funciona no Series S (o jogo para na inicialização).' }
+    @{ K = 'VICTORY_DLSS_PRESET'; L = 'Modelo DLSS'; V = @('', 'Padrão', 'k', 'K', 'j', 'J', 'm', 'M', 'l', 'L'); D = '' }
+    @{ G = 'Geração de quadros' }
+    @{ K = 'VICTORY_MENU_FG_TYPE'; L = 'Tipo'; V = @('auto', 'Auto', 'dlss', 'DLSS', 'fsr', 'FSR 3'); D = 'auto'
+       T = 'DLSS: RTX 40/50. FSR 3 (AMD): qualquer placa, 2x no máximo. Auto escolhe sozinho.' }
+    @{ K = 'VICTORY_MENU_FRAMEGEN'; L = 'Quadros'; V = @('0', 'Off', '2', '2x', '3', '3x', '4', '4x', '6', '6x'); D = '0'
+       T = 'Quadros mostrados por quadro renderizado. Mais de 2x só no DLSS numa RTX 50.' }
+    @{ K = 'VICTORY_MENU_FPS'; L = 'Limite FPS'; V = @('1000', 'Sem', '120', '120', '60', '60', '30', '30'); D = '1000' }
+    @{ G = 'Luz sem ray tracing' }
+    @{ K = 'VICTORY_AMBIENT'; L = 'Estimativa'; V = @('0.5', '0.5', '0.8', '0.8', '1', '1', '', 'Off'); D = '0.8'
+       T = 'Quanto da luz estimada vai nas áreas que o ray tracing iluminaria. 1 = mais claro.' }
+    @{ K = 'VICTORY_AMBIENT_AIR'; L = 'Neblina máx.'; V = @('1', '1', '1.5', '1.5', '2', '2', '', 'Sem'); D = '1.5'
+       T = 'Limita o véu de neblina dentro de ambientes.' }
+    @{ C = @(
+        @{ K = 'VICTORY_AMBIENT_SPECULAR'; L = 'Reflexos estimados'; On = '1'; Off = ''; D = '1' }
+        @{ K = 'VICTORY_WATER_LIGHT'; L = 'Luz na água'; On = ''; Off = '0'; D = '' }
+        @{ K = 'VICTORY_BVH_BUILDER'; L = 'Ray tracing (lento)'; On = '1'; Off = ''; D = ''; T = 'Lento e com falhas: numa RTX 5080 foi de 35 para 23,5 fps.' }
+    ) }
+    @{ G = 'Tela' }
+    @{ C = @(
+        @{ K = 'VICTORY_FULLSCREEN'; L = 'Tela cheia'; On = '1'; Off = ''; D = '' }
+        @{ K = 'VICTORY_FPS_LINE'; L = 'FPS no topo'; On = '1'; Off = '0'; D = '1' }
+        @{ K = 'VICTORY_PANEL'; L = 'Painel F3'; On = '1'; Off = '0'; D = '0' }
+        @{ K = 'VICTORY_MOUSE_CAPTURE'; L = 'Prender o mouse'; On = '1'; Off = ''; D = '' }
+        @{ K = 'VICTORY_IME_ENGLISH'; L = 'Teclado em inglês'; On = '1'; Off = ''; D = '' }
+    ) }
+)
+$segP = $win.FindResource('SegP'); $caixaSt = $win.FindResource('Caixa'); $rotuloSt = $win.FindResource('Rotulo')
+$controles = [ordered]@{}   # chave -> @{ Tipo; Botoes (valor->radio) | Caixa, On, Off }
+$originais = @{}            # valores do arquivo que nenhum botão representa (mantidos como estão)
+$grupo = 0
+foreach ($d in $definicoes) {
+    if ($d.G) {
+        $t = New-Object Windows.Controls.TextBlock
+        $t.Text = $d.G; $t.FontWeight = 'SemiBold'; $t.Margin = $(if ($grupo -eq 0) { '0,0,0,3' } else { '0,8,0,3' })
+        $ui.Opcoes.Children.Add($t) | Out-Null; $grupo++
+    } elseif ($d.K) {
+        $g = New-Object Windows.Controls.Grid; $g.Height = 29
+        $c1 = New-Object Windows.Controls.ColumnDefinition; $c1.Width = '84'; $g.ColumnDefinitions.Add($c1)
+        $g.ColumnDefinitions.Add((New-Object Windows.Controls.ColumnDefinition))
+        $l = New-Object Windows.Controls.TextBlock; $l.Text = $d.L; $l.Style = $rotuloSt
+        $sp = New-Object Windows.Controls.StackPanel; $sp.Orientation = 'Horizontal'; $sp.VerticalAlignment = 'Center'
+        [Windows.Controls.Grid]::SetColumn($sp, 1)
+        $botoes = [ordered]@{}
+        for ($i = 0; $i -lt $d.V.Count; $i += 2) {
+            $rb = New-Object Windows.Controls.RadioButton
+            $rb.GroupName = $d.K; $rb.Content = $d.V[$i + 1]; $rb.Style = $segP
+            if ($d.T) { $rb.ToolTip = $d.T }
+            $sp.Children.Add($rb) | Out-Null
+            $botoes[$d.V[$i]] = $rb
+        }
+        if ($d.T) { $l.ToolTip = $d.T }
+        $g.Children.Add($l) | Out-Null; $g.Children.Add($sp) | Out-Null
+        $ui.Opcoes.Children.Add($g) | Out-Null
+        $controles[$d.K] = @{ Tipo = 'seg'; Botoes = $botoes; D = $d.D; Linha = $g }
+    } elseif ($d.C) {
+        $w = New-Object Windows.Controls.WrapPanel; $w.Margin = '84,4,0,0'
+        foreach ($c in $d.C) {
+            $cb = New-Object Windows.Controls.CheckBox
+            $cb.Content = $c.L; $cb.Style = $caixaSt; $cb.Margin = '0,2,16,2'
+            if ($c.T) { $cb.ToolTip = $c.T }
+            $w.Children.Add($cb) | Out-Null
+            $controles[$c.K] = @{ Tipo = 'caixa'; Caixa = $cb; On = $c.On; Off = $c.Off; D = $c.D }
+        }
+        $ui.Opcoes.Children.Add($w) | Out-Null
+    }
+}
+function Definir-Opcao([string]$k, [string]$v) {
+    $c = $controles[$k]
+    if ($c.Tipo -eq 'seg') {
+        if ($c.Botoes.Contains($v)) { $c.Botoes[$v].IsChecked = $true; $originais.Remove($k) }
+        else { foreach ($b in $c.Botoes.Values) { $b.IsChecked = $false }; $originais[$k] = $v }
+    } else { $c.Caixa.IsChecked = ($v -eq $c.On) }
+}
+function Valor-Opcao([string]$k) {
+    $c = $controles[$k]
+    if ($c.Tipo -eq 'seg') {
+        foreach ($v in $c.Botoes.Keys) { if ($c.Botoes[$v].IsChecked) { return $v } }
+        if ($originais.ContainsKey($k)) { return $originais[$k] }
+        return $c.D
+    }
+    if ($c.Caixa.IsChecked) { return $c.On } else { return $c.Off }
+}
+# O que a placa e o console permitem
+$script:regrasAtivas = $true
+function Regras {
+    if (-not $script:regrasAtivas) { return }
+    $script:regrasAtivas = $false
+    try {
+        $con = Valor-Opcao 'VICTORY_MENU_CONSOLE'
+        $dl = $controles['VICTORY_MENU_DLSS'].Botoes
+        $dl['dlaa'].IsEnabled = ($con -ne 'series-s') -and $pc.Serie -ge 20
+        if ($con -eq 'series-s' -and $dl['dlaa'].IsChecked) { $dl['quality'].IsChecked = $true }
+        foreach ($m in 'quality', 'balanced', 'performance') { $dl[$m].IsEnabled = $pc.Serie -ge 20 }
+        $controles['VICTORY_MENU_RES'].Linha.IsEnabled = ($con -ne 'series-s')
+        $tipo = $controles['VICTORY_MENU_FG_TYPE'].Botoes
+        $tipo['dlss'].IsEnabled = $pc.Serie -ge 40
+        if ($pc.Serie -lt 40 -and $tipo['dlss'].IsChecked) { $tipo['fsr'].IsChecked = $true }
+        $tv = Valor-Opcao 'VICTORY_MENU_FG_TYPE'
+        $usaDlssFg = $tv -eq 'dlss' -or ($tv -eq 'auto' -and $pc.Serie -ge 40)
+        $q = $controles['VICTORY_MENU_FRAMEGEN'].Botoes
+        $varios = $usaDlssFg -and $pc.Serie -ge 50
+        foreach ($n in '3', '4', '6') {
+            $q[$n].IsEnabled = $varios
+            if (-not $varios -and $q[$n].IsChecked) { $q['2'].IsChecked = $true }
+        }
+        $controles['VICTORY_DLSS_PRESET'].Linha.IsEnabled = (Valor-Opcao 'VICTORY_MENU_DLSS') -ne 'off'
+        # resumo na aba Instalação
+        $quadros = Valor-Opcao 'VICTORY_MENU_FRAMEGEN'
+        $fgTxt = if ($quadros -eq '0') { 'sem geração de quadros' } else { '{0} {1}x' -f $(if ($usaDlssFg) { 'DLSS FG' } else { 'FSR 3' }), $quadros }
+        $ui.ResumoPerfil.Text = 'Perfil: {0}, DLSS {1}, {2}. Mudar em Opções do jogo.' -f $(if ($con -eq 'series-s') { 'Series S' } else { 'Series X' }), (Valor-Opcao 'VICTORY_MENU_DLSS'), $fgTxt
+    } finally { $script:regrasAtivas = $true }
+}
+# Perfil sugerido para a placa: RTX 20/30 (e outras) -> Series S + FSR 3 2x + luz 1;
+# RTX 40/50 -> DLSS FG 2x, Series X se a placa tiver mais de 8 GB.
+function Aplicar-Sugestao {
+    $script:regrasAtivas = $false
+    foreach ($k in $controles.Keys) { Definir-Opcao $k $controles[$k].D }
+    $grande = $pc.Serie -ge 40 -and ($pc.VramGB -eq 0 -or $pc.VramGB -gt 8)
+    Definir-Opcao 'VICTORY_MENU_CONSOLE' $(if ($grande) { 'series-x' } else { 'series-s' })
+    Definir-Opcao 'VICTORY_MENU_FRAMEGEN' '2'
+    Definir-Opcao 'VICTORY_MENU_FG_TYPE' $(if ($pc.Serie -ge 40) { 'dlss' } else { 'fsr' })
+    if ($pc.Serie -lt 40) { Definir-Opcao 'VICTORY_AMBIENT' '1' }
+    if ($pc.Serie -lt 20) { Definir-Opcao 'VICTORY_MENU_DLSS' 'off' }
+    $script:regrasAtivas = $true
+    Regras
+}
+foreach ($c in $controles.Values) {
+    if ($c.Tipo -eq 'seg') { foreach ($b in $c.Botoes.Values) { $b.Add_Checked({ Regras; $ui.OpcNota.Text = 'Alterado: salve para usar.' }) } }
+    else { $c.Caixa.Add_Click({ $ui.OpcNota.Text = 'Alterado: salve para usar.' }) }
+}
+# victory-settings.txt: mantém as linhas que esta tela não mostra (as avançadas do F1)
+function Ler-Arquivo([string]$arq) {
+    $m = [ordered]@{}
+    if (Test-Path -LiteralPath $arq) {
+        foreach ($l in Get-Content -LiteralPath $arq) { if ($l -match '^\s*(VICTORY_[A-Z0-9_]+)\s*=(.*)$') { $m[$Matches[1]] = $Matches[2].Trim() } }
+    }
+    $m
+}
+function Texto-Opcoes([string]$arq) {
+    $m = Ler-Arquivo $arq
+    foreach ($k in $controles.Keys) { $m[$k] = Valor-Opcao $k }
+    $t = "# Saved by the F1 menu; applied over the play settings at every start (an empty value: unset).`r`n"
+    $t += "# Também editado pelo instalador AJCorrea (github.com/ajcorrea/Victory-NVIDIA).`r`n"
+    foreach ($k in $m.Keys) { $t += "$k=$($m[$k])`r`n" }
+    $t
+}
+$script:pastaOpcoes = ''
+function Carregar-Opcoes([string]$dest) {
+    $arq = Join-Path $dest 'victory-settings.txt'
+    $script:pastaOpcoes = $dest
+    Aplicar-Sugestao
+    if (Test-Path -LiteralPath $arq) {
+        $m = Ler-Arquivo $arq
+        $script:regrasAtivas = $false
+        foreach ($k in $controles.Keys) { if ($m.Contains($k)) { Definir-Opcao $k $m[$k] } }
+        $script:regrasAtivas = $true
+        Regras
+        $ui.OpcNota.Text = 'Lidas da instalação (as mesmas do F1).'
+    } else {
+        $ui.OpcNota.Text = 'Sugerido para a sua placa.'
+    }
+}
+$ui.AbaInst.Add_Checked({ $ui.PainelInst.Visibility = 'Visible'; $ui.PainelJogo.Visibility = 'Hidden' })
+$ui.AbaJogo.Add_Checked({ $ui.PainelJogo.Visibility = 'Visible'; $ui.PainelInst.Visibility = 'Hidden' })
+$ui.ResumoPerfil.Add_MouseLeftButtonUp({ $ui.AbaJogo.IsChecked = $true })
+$ui.BtnPadrao.Add_Click({ Aplicar-Sugestao; $ui.OpcNota.Text = 'Sugerido: salve para usar.' })
+$ui.BtnSalvar.Add_Click({
+    $dest = Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA'
+    if (-not (Test-Path (Join-Path $dest 'scripts\play-foxhound.ps1'))) {
+        $ui.OpcNota.Text = 'Sem instalação: grava ao instalar.'; return
+    }
+    $arq = Join-Path $dest 'victory-settings.txt'
+    try {
+        [IO.File]::WriteAllText($arq, (Texto-Opcoes $arq))
+        $ui.OpcNota.Text = 'Salvo. Vale na próxima partida.'
+    } catch { $ui.OpcNota.Text = "Não foi possível salvar: $($_.Exception.Message)" }
+})
+Aplicar-Sugestao
+$ui.Preload.IsChecked = $true
+$ui.TxtPasta.Text = $Pasta
+$ui.TxtJogo.Text = $Jogo
+$ui.Status.Text = 'Confira o perfil sugerido e clique em Instalar.'
+
+# ---------------------------------------------------------------------------- instalação e cache da pasta (em segundo plano)
+function Fmt-Bytes([double]$b) {
+    if ($b -ge 1GB) { '{0:N1} GB' -f ($b / 1GB) } elseif ($b -ge 1MB) { '{0:N0} MB' -f ($b / 1MB) } elseif ($b -gt 0) { '{0:N0} KB' -f ($b / 1KB) } else { '0' }
+}
+$varredura = {
+    param($R, [int]$geracao, [string]$dest)
+    $res = @{}
+    function Tam([string]$dir) {
+        $n = 0; $b = 0
+        if (Test-Path $dir) {
+            try { foreach ($f in [IO.Directory]::EnumerateFiles($dir, '*', 'AllDirectories')) { $n++; $b += ([IO.FileInfo]$f).Length } } catch {}
+        }
+        , @($n, $b)
+    }
+    # cache compartilhado (todas as instalações)
+    $base = Join-Path $env:LOCALAPPDATA 'victory\cache'
+    $sh = Tam (Join-Path $base 'shaders'); $res.ShN = $sh[0]; $res.ShB = $sh[1]
+    $res.DxB = (Tam (Join-Path $env:LOCALAPPDATA 'NVIDIA\DXCache'))[1]
+    $wd = Join-Path $base 'pipelines\warm-done.txt'
+    $res.PipesData = if (Test-Path $wd) { (Get-Item $wd).LastWriteTime } else { $null }
+
+    # a instalação desta pasta
+    $res.Git = Test-Path (Join-Path $dest '.git')
+    $exe = Join-Path $dest 'target\release\victory.exe'
+    $res.Exe = Test-Path $exe
+    if ($res.Git) {
+        if (Get-Command git -ErrorAction SilentlyContinue) {
+            $res.Commit = (git -C $dest log -1 --format='%h' 2>$null) -join ''
+            $res.CommitData = (git -C $dest log -1 --format='%cd' --date=format:'%d/%m %H:%M' 2>$null) -join ''
+        } else { $res.Commit = 'instalado' }
+    }
+    if ($res.Exe) { $i = Get-Item $exe; $res.ExeData = $i.LastWriteTime; $res.ExeB = $i.Length }
+    # versão nova no GitHub? (compara o commit local com o main do trustno1-coder)
+    $res.Atras = 0
+    if ($res.Git -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        $local = (git -C $dest rev-parse HEAD 2>$null) -join ''
+        $cab = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/vnd.github+json' }
+        try {
+            $cmp = Invoke-RestMethod -Uri "https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/compare/$local...main" -Headers $cab -TimeoutSec 10
+            $res.Atras = [int]$cmp.ahead_by
+            if ($res.Atras -gt 0) {
+                $ult = $cmp.commits[-1].commit
+                $res.NovoData = ([datetime]$ult.committer.date).ToLocalTime()
+                $res.NovoMsg = ($ult.message -split "`n")[0]
+            }
+            $res.Verificou = $true
+        } catch {
+            # sem API (limite ou rede): pelo menos o commit mais novo
+            $remoto = ((git ls-remote https://github.com/trustno1-coder/VIctory-NVIDIA.git refs/heads/main 2>$null) -join '') -split '\s' | Select-Object -First 1
+            if ($remoto) { $res.Verificou = $true; if ($remoto -ne $local) { $res.Atras = -1 } }
+        }
+        try {
+            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/releases/latest' -Headers $cab -TimeoutSec 10
+            $res.Release = $rel.tag_name
+        } catch {}
+        # código mais novo que o victory.exe (puxado, mas não compilado)?
+        $ref = Join-Path $dest '.git\refs\heads\main'
+        if (-not (Test-Path $ref)) { $ref = Join-Path $dest '.git\HEAD' }
+        if ($res.Exe -and (Test-Path $ref)) { $res.Recompilar = (Get-Item $ref).LastWriteTime -gt $res.ExeData.AddMinutes(1) }
+    }
+    $res.Nvidia = Test-Path (Join-Path $dest 'nvidia-sdk\Streamline\bin\x64\sl.interposer.dll')
+    $res.Amd = Test-Path (Join-Path $dest 'amd-sdk\FidelityFX\bin\amd_fidelityfx_framegeneration_dx12.dll')
+    $jp = Join-Path $dest 'jogar.ps1'
+    if (Test-Path $jp) {
+        $m = Select-String -Path $jp -Pattern "Exe\s*=\s*'(.+)'" | Select-Object -First 1
+        if ($m) { $res.JogoExe = $m.Matches[0].Groups[1].Value -replace "''", "'" }
+    }
+    # Pipelines prontos PARA ESTE victory.exe: "warm --limit 0" calcula a impressão digital
+    # dele (tradutor + driver + caminho do programa + placa) e só conta, sem criar nada.
+    $res.Pipes = $null
+    if ($res.Exe) {
+        try {
+            $psi = New-Object Diagnostics.ProcessStartInfo
+            $psi.FileName = "$env:SystemRoot\System32\cmd.exe"
+            $psi.Arguments = "/d /s /c `"`"$exe`" warm --limit 0 2>&1`""
+            $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.CreateNoWindow = $true
+            $psi.WorkingDirectory = $dest
+            $psi.EnvironmentVariables['VICTORY_LOG'] = 'error'
+            $p = [Diagnostics.Process]::Start($psi)
+            $saida = $p.StandardOutput.ReadToEndAsync()
+            if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch {} }
+            $txt = $saida.Result
+            if ($txt -match '(\d+) pipelines known, (\d+) made before \(([0-9a-f]+), on ([^)]*)\), (\d+) bad; (\d+) to make') {
+                $res.Conhecidos = [int]$Matches[1]; $res.Pipes = [int]$Matches[2]
+                $res.Placa = $Matches[4]; $res.Ruins = [int]$Matches[5]; $res.Faltam = [int]$Matches[6]
+            }
+        } catch {}
+    }
+    if ($R.Gen -eq $geracao) { $R.Res = $res; $R.Done = $true }
+}
+$R = [hashtable]::Synchronized(@{ Done = $false; Gen = 0 })
+function Destino-Atual { Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA' }
+function Varrer-Pasta {
+    if ($S.Running) { return }
+    $p = $ui.TxtPasta.Text.Trim().Trim('"')
+    if (-not $p -or -not [IO.Path]::IsPathRooted($p)) { return }
+    $R.Gen++; $R.Done = $false
+    $ui.InstEstado.Text = 'procurando...'
+    $ui.InstSelo.Background = Pincel '#2F3B4D'; $ui.InstEstado.Foreground = Pincel '#93A1B5'
+    $ui.CachePipes.Text = '…'
+    $rs2 = [runspacefactory]::CreateRunspace(); $rs2.Open()
+    $j = [powershell]::Create(); $j.Runspace = $rs2
+    [void]$j.AddScript($varredura.ToString()).AddArgument($R).AddArgument($R.Gen).AddArgument((Destino-Atual))
+    [void]$j.BeginInvoke()
+    $timerCache.Start()
+}
+function Selo([string]$texto, [string]$fundo, [string]$cor) {
+    $ui.InstEstado.Text = $texto; $ui.InstSelo.Background = Pincel $fundo; $ui.InstEstado.Foreground = Pincel $cor
+}
+$timerCache = New-Object Windows.Threading.DispatcherTimer
+$timerCache.Interval = [TimeSpan]::FromMilliseconds(250)
+$timerCache.Add_Tick({
+    if (-not $R.Done) { return }
+    $timerCache.Stop()
+    $res = $R.Res
+    # instalação
+    if ($res.Git -and $res.Exe) {
+        Selo 'instalado' '#123524' '#57C891'
+        $ui.BtnInstalar.Content = 'Atualizar e compilar'
+    } elseif ($res.Git) {
+        Selo 'código baixado, falta compilar' '#3A2C10' '#F2A93B'
+        $ui.BtnInstalar.Content = 'Compilar e terminar'
+    } else {
+        Selo 'nova instalação' '#2F3B4D' '#C9D3E0'
+        $ui.BtnInstalar.Content = 'Instalar'
+    }
+    $ui.InstVersao.Text = if ($res.Commit) { $res.Commit } else { '—' }
+    $ui.InstVersaoSub.Text = if ($res.CommitData) { "versão do código · $($res.CommitData)" } else { 'versão do código' }
+    $ui.InstExe.Text = if ($res.Exe) { $res.ExeData.ToString('dd/MM HH:mm') } else { '—' }
+    $ui.InstExeSub.Text = if ($res.Exe) { "victory.exe · $(Fmt-Bytes $res.ExeB)" } else { 'victory.exe compilado' }
+    $ui.InstArq.Text = if ($res.Git) { ('{0}  /  {1}' -f $(if ($res.Nvidia) { 'DLSS ✓' } else { 'DLSS —' }), $(if ($res.Amd) { 'FSR ✓' } else { 'FSR —' })) } else { '—' }
+    # aviso de versão nova / recompilar
+    if ($res.Git -and $res.Atras -ne 0) {
+        $ui.AvisoTxt.Text = if ($res.Atras -gt 0) {
+            '{0} {1} commits novos no VIctory-NVIDIA (o mais novo de {2}). Clique em Atualizar e compilar.' -f [char]0x2191, $res.Atras, $res.NovoData.ToString('dd/MM HH:mm')
+        } else { '{0} Há uma versão nova no VIctory-NVIDIA. Clique em Atualizar e compilar.' -f [char]0x2191 }
+        $ui.AvisoNovo.ToolTip = if ($res.NovoMsg) { "Último commit: $($res.NovoMsg)" } else { $null }
+        $ui.AvisoNovo.Visibility = 'Visible'
+    } elseif ($res.Recompilar) {
+        $ui.AvisoTxt.Text = '{0} O código foi atualizado depois da última compilação. Clique em Atualizar e compilar.' -f [char]0x2191
+        $ui.AvisoNovo.ToolTip = $null
+        $ui.AvisoNovo.Visibility = 'Visible'
+    } else { $ui.AvisoNovo.Visibility = 'Collapsed' }
+    if ($res.Git) {
+        $sub = if (-not $res.Verificou) { 'versão do código · sem conferir' } elseif ($res.Atras -eq 0) { 'versão do código · atual' } else { 'versão do código · desatualizada' }
+        $ui.InstVersaoSub.Text = $sub
+        $ui.InstVersao.ToolTip = (@($(if ($res.CommitData) { "Commit de $($res.CommitData)" }), $(if ($res.Release) { "Última release publicada: $($res.Release)" })) | Where-Object { $_ }) -join "`n"
+    }
+    if ($res.JogoExe -and -not $ui.TxtJogo.Text.Trim()) { $ui.TxtJogo.Text = Split-Path $res.JogoExe }
+    if ($script:pastaOpcoes -ne (Destino-Atual)) { Carregar-Opcoes (Destino-Atual) }
+    # cache
+    $ui.CacheShaders.Text = '{0:N0}' -f $res.ShN
+    $ui.CacheShadersMb.Text = "shaders traduzidos · $(Fmt-Bytes $res.ShB)"
+    $ui.CacheDriver.Text = Fmt-Bytes $res.DxB
+    if ($null -ne $res.Pipes) {
+        $ui.CachePipes.Text = ('{0:N0}' -f $res.Pipes) + $(if ($res.Conhecidos) { (' / {0:N0}' -f $res.Conhecidos) } else { '' })
+        if ($res.Conhecidos -and $res.Faltam -eq 0) {
+            $ui.CachePipesData.Text = 'pipelines prontos · completo'; $ui.CachePipes.Foreground = Pincel '#57C891'
+            $ui.Preload.Content = 'Preparar shaders (já está completo)'
+        } elseif ($res.Pipes -gt 0) {
+            $ui.CachePipesData.Text = ('pipelines prontos · faltam {0:N0}' -f $res.Faltam); $ui.CachePipes.Foreground = Pincel '#F2A93B'
+            $ui.Preload.Content = 'Preparar shaders (completa o que falta)'
+        } else {
+            $ui.CachePipesData.Text = 'pipelines prontos · sem preload'; $ui.CachePipes.Foreground = Pincel '#F2A93B'
+            $ui.Preload.Content = 'Preparar shaders (evita travadas)'
+        }
+        $ui.PipesBox.ToolTip = ('Prontos para este victory.exe, na {0}. O driver guarda por caminho do programa: outra pasta refaz tudo.' -f $res.Placa)
+    } else {
+        $ui.CachePipes.Text = '—'; $ui.CachePipes.Foreground = Pincel '#E9EEF5'
+        $ui.CachePipesData.Text = if ($res.Exe) { 'pipelines: sem resposta' } else { 'pipelines prontos (após compilar)' }
+        $ui.Preload.Content = 'Preparar shaders (evita travadas)'
+    }
+})
+# ---------------------------------------------------------------------------- detecção do jogo (em segundo plano)
+# Com o campo vazio: procura game_scarlett_master.exe nos discos (até 3 níveis de pasta).
+# Com o campo preenchido: confere o exe e lê a versão no appxmanifest.xml (o VIctory pede 1.0.2.1).
+$varreduraJogo = {
+    param($JG, [int]$geracao, [string]$pasta, [string]$excluir)
+    $res = @{ Pasta = ''; Versao = ''; Tamanho = 0; Procurou = $false }
+    function Conferir([string]$p) {
+        $exe = Join-Path $p 'game_scarlett_master.exe'
+        if (-not (Test-Path -LiteralPath $exe)) { return $false }
+        $res.Pasta = $p
+        $res.Tamanho = (Get-Item -LiteralPath $exe).Length
+        $man = Join-Path $p 'appxmanifest.xml'
+        if (Test-Path -LiteralPath $man) {
+            try { $res.Versao = ([xml](Get-Content -LiteralPath $man -Raw)).Package.Identity.Version } catch {}
+        }
+        return $true
+    }
+    if ($pasta) {
+        [void](Conferir $pasta)
+    } else {
+        $res.Procurou = $true
+        $pular = @('windows', 'program files', 'program files (x86)', 'programdata', '$recycle.bin', 'system volume information',
+                   'appdata', 'recovery', 'perflogs', 'node_modules', '.git', 'target', 'msocache', 'onedrivetemp')
+        $discos = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady }
+        $achou = $false
+        foreach ($d in $discos) {
+            $fila = New-Object 'System.Collections.Generic.Queue[object]'
+            $fila.Enqueue(@($d.RootDirectory.FullName, 0))
+            while ($fila.Count -gt 0 -and -not $achou) {
+                $item = $fila.Dequeue(); $dir = $item[0]; $nivel = $item[1]
+                if ($excluir -and $dir.StartsWith($excluir, [StringComparison]::OrdinalIgnoreCase)) { continue }
+                if (Conferir $dir) { $achou = $true; break }
+                if ($nivel -ge 3) { continue }
+                try {
+                    foreach ($sub in [IO.Directory]::EnumerateDirectories($dir)) {
+                        $nome = [IO.Path]::GetFileName($sub).ToLower()
+                        if ($pular -notcontains $nome) { $fila.Enqueue(@($sub, $nivel + 1)) }
+                    }
+                } catch {}
+            }
+            if ($achou) { break }
+        }
+    }
+    if ($JG.Gen -eq $geracao) { $JG.Res = $res; $JG.Done = $true }
+}
+$JG = [hashtable]::Synchronized(@{ Done = $false; Gen = 0 })
+function Varrer-Jogo {
+    $JG.Gen++; $JG.Done = $false
+    $txt = $ui.TxtJogo.Text.Trim().Trim('"')
+    $ui.JogoInfo.Text = if ($txt) { 'conferindo...' } else { 'procurando game_scarlett_master.exe nos discos...' }
+    $ui.JogoInfo.Foreground = Pincel '#93A1B5'
+    $excl = ''
+    try { $excl = [IO.Path]::GetFullPath((Destino-Atual)) } catch {}
+    $rs3 = [runspacefactory]::CreateRunspace(); $rs3.Open()
+    $jj = [powershell]::Create(); $jj.Runspace = $rs3
+    [void]$jj.AddScript($varreduraJogo.ToString()).AddArgument($JG).AddArgument($JG.Gen).AddArgument($txt).AddArgument($excl)
+    [void]$jj.BeginInvoke()
+    $timerJogo2.Start()
+}
+$timerJogo2 = New-Object Windows.Threading.DispatcherTimer
+$timerJogo2.Interval = [TimeSpan]::FromMilliseconds(250)
+$timerJogo2.Add_Tick({
+    if (-not $JG.Done) { return }
+    $timerJogo2.Stop()
+    $jr = $JG.Res
+    if ($jr.Pasta) {
+        if ($jr.Procurou -and -not $ui.TxtJogo.Text.Trim()) {
+            $script:preenchendoJogo = $true
+            $ui.TxtJogo.Text = $jr.Pasta
+            $script:preenchendoJogo = $false
+        }
+        $ver = if ($jr.Versao) { "versão $($jr.Versao)" } else { 'versão desconhecida' }
+        $ui.JogoInfo.Text = '{0} game_scarlett_master.exe · {1} · {2}{3}' -f [char]0x2713, $ver, (Fmt-Bytes $jr.Tamanho), $(if ($jr.Procurou) { ' · encontrado sozinho' } else { '' })
+        if ($jr.Versao -and $jr.Versao -ne '1.0.2.1') {
+            $ui.JogoInfo.Text += ' · o VIctory espera a 1.0.2.1'
+            $ui.JogoInfo.Foreground = Pincel '#F2A93B'
+        } else { $ui.JogoInfo.Foreground = Pincel '#57C891' }
+    } elseif ($jr.Procurou) {
+        $ui.JogoInfo.Text = 'Jogo não encontrado nos discos: escolha a pasta do seu dump.'
+        $ui.JogoInfo.Foreground = Pincel '#F2A93B'
+    } else {
+        $ui.JogoInfo.Text = 'Não achei game_scarlett_master.exe nessa pasta.'
+        $ui.JogoInfo.Foreground = Pincel '#EF6B61'
+    }
+})
+$script:preenchendoJogo = $false
+$timerJogo = New-Object Windows.Threading.DispatcherTimer
+$timerJogo.Interval = [TimeSpan]::FromMilliseconds(700)
+$timerJogo.Add_Tick({ $timerJogo.Stop(); Varrer-Jogo })
+$ui.TxtJogo.Add_TextChanged({ if (-not $script:preenchendoJogo) { $timerJogo.Stop(); $timerJogo.Start() } })
+
+# reler quando a pasta mudar (espera o usuário parar de digitar)
+$timerPasta = New-Object Windows.Threading.DispatcherTimer
+$timerPasta.Interval = [TimeSpan]::FromMilliseconds(700)
+$timerPasta.Add_Tick({ $timerPasta.Stop(); Varrer-Pasta })
+$ui.TxtPasta.Add_TextChanged({ $timerPasta.Stop(); $timerPasta.Start() })
+
+# ---------------------------------------------------------------------------- eventos simples
+$ui.LinkGit.Add_MouseLeftButtonUp({ Start-Process $GitHub })
+$ui.LinkUp.Add_MouseLeftButtonUp({ Start-Process $Upstream })
+function Escolher-Pasta([Windows.Controls.TextBox]$Campo, [string]$Descricao) {
+    $d = New-Object System.Windows.Forms.FolderBrowserDialog
+    $d.Description = $Descricao
+    if ($Campo.Text -and (Test-Path $Campo.Text)) { $d.SelectedPath = $Campo.Text }
+    if ($d.ShowDialog() -eq 'OK') { $Campo.Text = $d.SelectedPath }
+}
+$ui.BtnPasta.Add_Click({ Escolher-Pasta $ui.TxtPasta 'Onde instalar o VIctory-NVIDIA' })
+$ui.BtnJogo.Add_Click({ Escolher-Pasta $ui.TxtJogo 'Pasta do seu dump (com game_scarlett_master.exe)' })
+$limparErro = { $ui.Erro.Visibility = 'Collapsed' }
+$ui.TxtPasta.Add_TextChanged($limparErro)
+$ui.TxtJogo.Add_TextChanged($limparErro)
+
+# ============================================================================ trabalho (em segundo plano)
+$worker = {
+    param($S)
+    $ErrorActionPreference = 'Continue'
+    $ProgressPreference = 'SilentlyContinue'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $C = $S.Config
+    function Log([string]$t, [string]$k = 'info') { $S.Queue.Enqueue(@($k, $t)) }
+    function Etapa([int]$i, [string]$st) { $S.Steps[$i] = $st }
+    function Falhar([string]$t) { throw $t }
+    function Atualizar-Path {
+        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+                    [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:USERPROFILE\.cargo\bin"
+    }
+    function Tem([string]$n) { [bool](Get-Command $n -ErrorAction SilentlyContinue) }
+    # Executa um programa, mandando cada linha (stdout + stderr) para o log
+    function Rodar([string]$exe, [string]$argumentos, [string]$pasta = $null) {
+        $psi = New-Object Diagnostics.ProcessStartInfo
+        $psi.FileName = "$env:SystemRoot\System32\cmd.exe"
+        $psi.Arguments = "/d /s /c `"`"$exe`" $argumentos 2>&1`""
+        $psi.UseShellExecute = $false
+        $psi.RedirectStandardOutput = $true
+        $psi.CreateNoWindow = $true
+        $psi.StandardOutputEncoding = [Text.Encoding]::UTF8
+        if ($pasta) { $psi.WorkingDirectory = $pasta }
+        $p = [Diagnostics.Process]::Start($psi)
+        $S.Proc = $p
+        while ($null -ne ($l = $p.StandardOutput.ReadLine())) {
+            $l = $l -replace '\x1b\[[0-9;]*[A-Za-z]', ''
+            if ($l.Trim()) { Log ('  ' + $l) 'out' }
+        }
+        $p.WaitForExit()
+        $S.Proc = $null
+        return $p.ExitCode
+    }
+    function Msvc {
+        $vsw = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        if (-not (Test-Path $vsw)) { return $null }
+        $r = & $vsw -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
+        if ($r) { return ($r | Select-Object -First 1) } else { return $null }
+    }
+    function Winget([string]$id, [string]$nome, [string]$extra = '') {
+        if (-not (Tem 'winget')) { Falhar "winget não encontrado: instale o 'App Installer' pela Microsoft Store, ou instale $nome manualmente." }
+        Log "Instalando $nome pelo winget (o Windows pode pedir confirmação)..."
+        $c = Rodar 'winget' "install --id $id -e --source winget --accept-package-agreements --accept-source-agreements $extra"
+        if ($c -ne 0 -and $c -ne -1978335189) { Falhar "o winget não conseguiu instalar $nome (código $c)." }
+        Atualizar-Path
+    }
+
+    $atual = -1
+    try {
+        $dest = $C.Destino
+        New-Item -ItemType Directory -Force $C.Pasta | Out-Null
+        Atualizar-Path
+
+        # 1. ferramentas
+        $atual = 0; Etapa 0 'run'
+        if (Tem 'git') { Log "Git: $((git --version) -join ' ')" 'ok' } else { Winget 'Git.Git' 'Git'; if (-not (Tem 'git')) { Falhar 'Git instalado, mas não encontrado. Abra o instalador de novo.' } }
+        if (Tem 'rustup') { Log "Rust: $((rustup --version 2>$null) | Select-Object -First 1)" 'ok' } else { Winget 'Rustlang.Rustup' 'Rust (rustup)'; if (-not (Tem 'rustup')) { Falhar 'Rust instalado, mas não encontrado. Abra o instalador de novo.' } }
+        $m = Msvc
+        if ($m) { Log "MSVC (C++): $m" 'ok' } else {
+            Log 'Visual Studio Build Tools com C++ (cerca de 5 GB, demora)...'
+            Winget 'Microsoft.VisualStudio.2022.BuildTools' 'VS Build Tools 2022' '--override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
+            if (-not (Msvc)) { Falhar 'O compilador C++ não foi encontrado depois da instalação. Reinicie o PC e rode de novo.' }
+            Log 'MSVC instalado' 'ok'
+        }
+        Etapa 0 'ok'; $S.Progress += $C.Pesos[0]
+
+        # 2. código
+        $atual = 1; Etapa 1 'run'
+        if (Test-Path (Join-Path $dest '.git')) {
+            $mud = git -C $dest status --porcelain --untracked-files=no
+            if ($mud) { Log 'Há arquivos alterados no repositório: atualização pulada para não perder nada.' 'warn' }
+            else {
+                Log 'Atualizando o VIctory-NVIDIA...'
+                Rodar 'git' "-C `"$dest`" pull --ff-only" | Out-Null
+            }
+        } else {
+            Log "Baixando o VIctory-NVIDIA em $dest..."
+            if ((Rodar 'git' "clone --progress https://github.com/trustno1-coder/VIctory-NVIDIA.git `"$dest`"") -ne 0) { Falhar 'git clone falhou.' }
+        }
+        Log ("Versão: " + ((git -C $dest log -1 --format='%h %ad %s' --date=short) -join '')) 'ok'
+        Etapa 1 'ok'; $S.Progress += $C.Pesos[1]
+
+        # 3. NVIDIA e AMD
+        $atual = 2; Etapa 2 'run'
+        if ($C.Dlss -ne 'off' -or $C.Fg -eq 'dlss') {
+            $sl = Join-Path $dest 'nvidia-sdk\Streamline\bin\x64\sl.interposer.dll'
+            if (Test-Path $sl) { Log 'NVIDIA Streamline (DLSS) já baixado' 'ok' } else {
+                Log 'NVIDIA Streamline, do GitHub oficial NVIDIA-RTX/Streamline (~70 MB)...'
+                Rodar 'powershell' "-NoProfile -ExecutionPolicy Bypass -File `"$dest\scripts\get-nvidia-sdks.ps1`"" | Out-Null
+                if (Test-Path $sl) { Log 'NVIDIA Streamline baixado' 'ok' } else { Log 'Streamline não baixado: o jogo roda sem DLSS.' 'warn' }
+            }
+        }
+        if ($C.Fg -eq 'fsr') {
+            $bin = Join-Path $dest 'amd-sdk\FidelityFX\bin'
+            $fsr = Join-Path $dest 'scripts\get-amd-fsr.ps1'
+            Log 'AMD FSR 3, do GitHub oficial GPUOpen-LibrariesAndSDKs/FidelityFX-SDK (~30 MB)...'
+            if (Test-Path $fsr) { Rodar 'powershell' "-NoProfile -ExecutionPolicy Bypass -File `"$fsr`" -To `"$bin`"" | Out-Null }
+            else {
+                $base = 'https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/v2.4.0/Kits/FidelityFX'
+                $arqs = [ordered]@{
+                    'amd_fidelityfx_loader_dx12.dll'          = 'E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB'
+                    'amd_fidelityfx_framegeneration_dx12.dll' = 'E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6'
+                }
+                New-Item -ItemType Directory -Force $bin | Out-Null
+                foreach ($n in $arqs.Keys) {
+                    $alvo = Join-Path $bin $n
+                    if ((Test-Path $alvo) -and (Get-FileHash $alvo -Algorithm SHA256).Hash -eq $arqs[$n]) { continue }
+                    Invoke-WebRequest -Uri "$base/signedbin/$n" -OutFile "$alvo.part" -UseBasicParsing
+                    if ((Get-FileHash "$alvo.part" -Algorithm SHA256).Hash -ne $arqs[$n]) { Remove-Item "$alvo.part" -Force; Falhar "$n não confere com o SHA-256 esperado." }
+                    Move-Item "$alvo.part" $alvo -Force
+                }
+            }
+            $dlls = @(Get-ChildItem $bin -Filter 'amd_fidelityfx_*_dx12.dll' -ErrorAction SilentlyContinue)
+            if ($dlls.Count -ge 2) {
+                $ruim = $dlls | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid' }
+                if ($ruim) { Falhar "assinatura digital inválida em: $($ruim.Name -join ', ')" }
+                Log 'AMD FSR 3: DLLs com assinatura digital da AMD válida' 'ok'
+            } else { Log 'DLLs do FSR 3 não encontradas: o frame generation fica desligado.' 'warn' }
+        }
+        Etapa 2 'ok'; $S.Progress += $C.Pesos[2]
+
+        # 4. compilação
+        $atual = 3; Etapa 3 'run'
+        Log 'Compilando o victory.exe (a primeira vez leva alguns minutos)...'
+        $cod = Rodar 'cargo' 'build --release --locked -p victory' $dest
+        $exe = Join-Path $dest 'target\release\victory.exe'
+        if ($cod -ne 0 -or -not (Test-Path $exe)) { Falhar "a compilação falhou (código $cod). Veja o log acima." }
+        Log ("victory.exe pronto ({0:N1} MB)" -f ((Get-Item $exe).Length / 1MB)) 'ok'
+        Etapa 3 'ok'; $S.Progress += $C.Pesos[3]
+
+        # 5. shaders
+        $atual = 4
+        if ($C.ExeJogo -and $C.Preload) {
+            Etapa 4 'run'
+            Log 'Preparando os shaders (preload). Pode levar 30 min ou mais; se fechar, continua de onde parou.'
+            $cod = Rodar $exe "preload `"$($C.Jogo)`"" $dest
+            if ($cod -eq 0) { Log 'Preload concluído' 'ok'; Etapa 4 'ok' } else { Log "O preload terminou com código $cod; dá para rodar de novo." 'warn'; Etapa 4 'fail' }
+        } else { Etapa 4 'skip' }
+        $S.Progress += $C.Pesos[4]
+
+        # 6. opções e atalho
+        $atual = 5; Etapa 5 'run'
+        [IO.File]::WriteAllText((Join-Path $dest 'victory-settings.txt'), $C.Opcoes)
+        Log 'Opções do jogo gravadas em victory-settings.txt (as mesmas do F1)' 'ok'
+        if ($C.ExeJogo) {
+            $l = @(
+                '# Criado pelo instalador AJCorrea (github.com/ajcorrea/Victory-NVIDIA).',
+                '# As opções do jogo ficam em victory-settings.txt (menu F1 ou aba Opções do jogo do instalador).',
+                "`$ErrorActionPreference = 'Continue'",
+                'Set-Location $PSScriptRoot',
+                ("& (Join-Path `$PSScriptRoot 'scripts\play-foxhound.ps1') -Exe '{0}'" -f ($C.ExeJogo -replace "'", "''"))
+            )
+            Set-Content -Path (Join-Path $dest 'jogar.ps1') -Value $l -Encoding UTF8
+            Set-Content -Path (Join-Path $dest 'jogar.cmd') -Encoding ASCII -Value @(
+                '@echo off', 'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0jogar.ps1"', 'if errorlevel 1 pause')
+            Log "Atalho criado: $(Join-Path $dest 'jogar.cmd')" 'ok'
+        } else { Log 'Sem a pasta do jogo: o atalho jogar.cmd não foi criado.' 'warn' }
+        Etapa 5 'ok'
+        $S.Progress = 100
+
+        Log ''
+        Log 'NVIDIA App > Gráficos > Configurações globais: deixe "Substituição do DLSS - Modo de Super Resolution"' 'warn'
+        Log 'em "Usar a configuração do aplicativo 3D" (um override faz o DLSS falhar no Series S).' 'warn'
+        if ($C.Serie -eq 20 -or $C.Serie -eq 30) { Log 'Se o jogo oferecer o "MFG Unlocker", a recomendação é responder não e usar o FSR 3.' }
+        $S.Ok = $true
+    } catch {
+        if ($atual -ge 0) { Etapa $atual 'fail' }
+        Log ("Erro: " + $_.Exception.Message) 'err'
+        $S.Error = $_.Exception.Message
+    } finally {
+        $S.Done = $true
+    }
+}
+
+# ============================================================================ iniciar / acompanhar
+$S = [hashtable]::Synchronized(@{})
+$S.Queue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[object]'
+$S.Steps = New-Object 'string[]' 6
+$S.Progress = 0
+$S.Done = $false
+$S.Running = $false
+$logArquivo = $null
+
+function Validar {
+    $p = $ui.TxtPasta.Text.Trim().Trim('"')
+    if (-not $p -or -not [IO.Path]::IsPathRooted($p)) { return 'Escolha a pasta de instalação (caminho completo, ex.: C:\VIctory).' }
+    $j = $ui.TxtJogo.Text.Trim().Trim('"')
+    if ($j) {
+        if (-not (Test-Path (Join-Path $j 'game_scarlett_master.exe'))) { return 'Não achei game_scarlett_master.exe nessa pasta do jogo.' }
+        $destino = [IO.Path]::GetFullPath((Join-Path $p 'VIctory-NVIDIA')).TrimEnd('\') + '\'
+        if (([IO.Path]::GetFullPath($j).TrimEnd('\') + '\').StartsWith($destino, [StringComparison]::OrdinalIgnoreCase)) {
+            return 'A pasta do jogo não pode ficar dentro da pasta do VIctory-NVIDIA.'
+        }
+    }
+    return $null
+}
+
+$ui.BtnInstalar.Add_Click({
+    $erro = Validar
+    if ($erro) { $ui.Erro.Text = $erro; $ui.Erro.Visibility = 'Visible'; return }
+    $p = $ui.TxtPasta.Text.Trim().Trim('"')
+    $j = $ui.TxtJogo.Text.Trim().Trim('"')
+    $frames = Valor-Opcao 'VICTORY_MENU_FRAMEGEN'
+    $tipoFg = Valor-Opcao 'VICTORY_MENU_FG_TYPE'
+    $fg = if ($frames -eq '0') { 'off' } elseif ($tipoFg -eq 'dlss' -or ($tipoFg -eq 'auto' -and $pc.Serie -ge 40)) { 'dlss' } else { 'fsr' }
+    $destino = Join-Path $p 'VIctory-NVIDIA'
+    $S.Config = @{
+        Pasta = $p; Destino = $destino; Jogo = $j
+        ExeJogo = $(if ($j) { Join-Path $j 'game_scarlett_master.exe' } else { '' })
+        Fg = $fg; Dlss = (Valor-Opcao 'VICTORY_MENU_DLSS')
+        Opcoes = (Texto-Opcoes (Join-Path $destino 'victory-settings.txt'))
+        Preload = [bool]$ui.Preload.IsChecked; Serie = $pc.Serie; Pesos = $pesos
+    }
+    $S.Done = $false; $S.Ok = $false; $S.Error = $null; $S.Progress = 0; $S.Running = $true
+    for ($i = 0; $i -lt 6; $i++) { $S.Steps[$i] = ''; Mostrar-Etapa $i '' }
+    $ui.Log.Clear()
+    foreach ($n in 'Pastas', 'BtnInstalar', 'BtnJogar', 'BtnAbrir', 'Opcoes', 'BtnSalvar', 'BtnPadrao') { $ui[$n].IsEnabled = $false }
+    $ui.BtnInstalar.Content = 'Instalando...'
+    $ui.Status.Text = 'Instalando. Pode deixar a janela aberta e fazer outra coisa.'
+    New-Item -ItemType Directory -Force $p | Out-Null
+    $script:logArquivo = Join-Path $p ('instalar-{0:yyyyMMdd-HHmmss}.log' -f (Get-Date))
+    $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
+    $script:job = [powershell]::Create()
+    $script:job.Runspace = $rs
+    [void]$script:job.AddScript($worker.ToString()).AddArgument($S)
+    [void]$script:job.BeginInvoke()
+    $timer.Start()
+})
+
+$cores = @{ ok = '#57C891'; warn = '#F2A93B'; err = '#EF6B61' }
+$timer = New-Object Windows.Threading.DispatcherTimer
+$timer.Interval = [TimeSpan]::FromMilliseconds(150)
+$timer.Add_Tick({
+    $item = $null
+    $linhas = New-Object System.Text.StringBuilder
+    while ($S.Queue.TryDequeue([ref]$item)) {
+        $prefixo = switch ($item[0]) { 'ok' { '✓ ' } 'warn' { '! ' } 'err' { '✗ ' } 'out' { '' } default { '· ' } }
+        [void]$linhas.AppendLine($prefixo + $item[1])
+        if ($item[0] -ne 'out' -and $item[1]) { $ui.Status.Text = $item[1].Trim() }
+    }
+    if ($linhas.Length -gt 0) {
+        $txt = $linhas.ToString()
+        $ui.Log.AppendText($txt)
+        if ($ui.Log.Text.Length -gt 300000) { $ui.Log.Text = $ui.Log.Text.Substring($ui.Log.Text.Length - 200000) }
+        $ui.Log.ScrollToEnd()
+        if ($script:logArquivo) { Add-Content -Path $script:logArquivo -Value $txt.TrimEnd() -Encoding UTF8 }
+    }
+    for ($i = 0; $i -lt 6; $i++) { Mostrar-Etapa $i ([string]$S.Steps[$i]) }
+    $ui.Barra.Value = [math]::Min(100, $S.Progress)
+    if ($S.Done) {
+        $timer.Stop()
+        $S.Running = $false
+        foreach ($n in 'Pastas', 'BtnInstalar', 'Opcoes', 'BtnSalvar', 'BtnPadrao') { $ui[$n].IsEnabled = $true }
+        $ui.BtnAbrir.IsEnabled = $true
+        Varrer-Pasta
+        if ($S.Ok) {
+            $ui.BtnInstalar.Content = 'Instalar de novo'
+            $ui.Status.Text = 'Pronto.' + $(if ($S.Config.ExeJogo) { ' Clique em Jogar.' } else { '' })
+            $ui.Status.Foreground = Pincel '#57C891'
+            $ui.BtnJogar.IsEnabled = [bool]$S.Config.ExeJogo
+        } else {
+            $ui.BtnInstalar.Content = 'Tentar de novo'
+            $ui.Status.Text = "Falhou: $($S.Error)"
+            $ui.Status.Foreground = Pincel '#EF6B61'
+        }
+    }
+})
+
+$ui.BtnAbrir.Add_Click({ if (Test-Path $S.Config.Destino) { Start-Process explorer.exe $S.Config.Destino } else { Start-Process explorer.exe $S.Config.Pasta } })
+$ui.BtnJogar.Add_Click({
+    $cmd = Join-Path $S.Config.Destino 'jogar.cmd'
+    if (Test-Path $cmd) { Start-Process $cmd -WorkingDirectory $S.Config.Destino }
+})
+
+$win.Add_Closing({
+    param($sender, $e)
+    if ($S.Running) {
+        $resp = [Windows.MessageBox]::Show('A instalação ainda está em andamento. Parar e fechar?', 'AJCorrea · Instalador', 'YesNo', 'Warning')
+        if ($resp -ne 'Yes') { $e.Cancel = $true; return }
+        try { if ($S.Proc -and -not $S.Proc.HasExited) { $S.Proc.Kill() } } catch {}
+        try { $script:job.Stop() } catch {}
+    }
+})
+
+# barra de título escura (Windows 11) e console escondido
+$win.Add_SourceInitialized({
+    try {
+        $h = (New-Object Windows.Interop.WindowInteropHelper $win).Handle
+        $um = 1
+        [void][VicUi.Native]::DwmSetWindowAttribute($h, 20, [ref]$um, 4)
+    } catch {}
+})
+try { [void][VicUi.Native]::ShowWindow([VicUi.Native]::GetConsoleWindow(), 0) } catch {}
+
+$win.Add_ContentRendered({ Varrer-Pasta; Varrer-Jogo })
+[void]$win.ShowDialog()

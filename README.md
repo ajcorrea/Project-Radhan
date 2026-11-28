@@ -21,16 +21,24 @@ Ele detecta a placa (RTX 20/30 já vem com FSR 3 e Series S), avisa quando sai v
 | | |
 |---|---|
 | SHA-256 | `87A9CA5CABF189E83661B8A9CE9606FF0AC53138805D7915A108C02E8C93424B` ([SHA256SUMS.txt](instalador/SHA256SUMS.txt)) |
-| VirusTotal | laudo pendente |
+| VirusTotal | [laudo](https://www.virustotal.com/gui/file/87a9ca5cabf189e83661b8a9ce9606ff0ac53138805d7915a108c02e8c93424b): 4 detecções, todas heurísticas ou de aprendizado de máquina (Bkav, Malwarebytes, SecureAge e SentinelOne), típicas de exe gerado pelo ps2exe sem assinatura |
 | Gerado com | [ps2exe](https://github.com/MScholtes/PS2EXE) 1.0.18 (`-noConsole -noOutput -STA`), a partir de um script PowerShell + WPF |
 
 ```powershell
 Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256   # tem que dar o SHA-256 acima
 ```
 
-> O exe **não é assinado**: o SmartScreen pode mostrar "Editor desconhecido" (*Mais informações* → *Executar assim
-> mesmo*). Executáveis do ps2exe às vezes são marcados como **falso positivo** por antivírus. Confira o SHA-256 e o
+> O exe **ainda não é assinado**: o SmartScreen pode mostrar "Editor desconhecido" (*Mais informações* → *Executar
+> assim mesmo*). Executáveis do ps2exe às vezes são marcados como **falso positivo** por antivírus. Confira o SHA-256 e o
 > laudo do VirusTotal antes de executar.
+
+**Código e build.** O código do instalador está em [`instalador/`](instalador/) (GPL-3.0). O exe é gerado pelo
+GitHub Actions ([`instalador.yml`](.github/workflows/instalador.yml)) a cada tag `instalador-v*`, e sai publicado em
+[Releases](https://github.com/ajcorrea/Victory-NVIDIA/releases) junto com o SHA-256. Também dá para rodar direto o
+script (`instalador\Instalador.cmd`) ou gerar o exe no seu PC (`instalador\gerar-exe.cmd`).
+
+**Assinatura.** A assinatura de código gratuita pela [SignPath Foundation](https://signpath.org) está sendo solicitada;
+ver a [política de assinatura de código](CODE_SIGNING_POLICY.md).
 
 ---
 
