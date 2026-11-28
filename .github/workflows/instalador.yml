@@ -1,8 +1,9 @@
 # Gera o Instalador-VIctory.exe (ps2exe) num Windows do GitHub, assina pela SignPath (quando configurada)
 # e publica uma release com o exe e o SHA-256.
 #
-# Publicar uma versão:  git tag instalador-v1.0.1 && git push origin instalador-v1.0.1
-# Só gerar (sem release): Actions > Instalador (exe) > Run workflow
+# Publicar uma versão: mude o número em instalador/VERSION (ex.: 1.0.1) e faça push na main.
+#   O workflow gera o exe e cria a tag instalador-v<versão> e a release. Se a tag já existir, só gera o exe.
+# Gerar à mão: Actions > Instalador (exe) > Run workflow
 #
 # Assinatura (SignPath Foundation), depois da aprovação do projeto:
 #   Settings > Secrets and variables > Actions
@@ -13,7 +14,8 @@ name: Instalador (exe)
 
 on:
   push:
-    tags: ['instalador-v*']
+    branches: [main]
+    paths: ['instalador/**', '.github/workflows/instalador.yml']
   workflow_dispatch:
 
 permissions:
@@ -27,15 +29,20 @@ jobs:
       ASSINAR: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Versão
         id: versao
         shell: pwsh
         run: |
-          $v = '1.0.0'
-          if ($env:GITHUB_REF_NAME -like 'instalador-v*') { $v = $env:GITHUB_REF_NAME -replace '^instalador-v', '' }
+          $v = (Get-Content instalador/VERSION -Raw).Trim()
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "instalador/VERSION inválido: '$v' (use 1.2.3)" }
+          $existe = [bool](git tag --list "instalador-v$v")
           "versao=$v" >> $env:GITHUB_OUTPUT
           "arquivo=$v.0" >> $env:GITHUB_OUTPUT
+          "publicar=$(-not $existe)".ToLower() >> $env:GITHUB_OUTPUT
+          Write-Host "Versão $v; tag já existe: $existe"
 
       - name: Gerar o exe (ps2exe)
         shell: powershell
@@ -97,9 +104,11 @@ jobs:
             dist/SHA256SUMS.txt
 
       - name: Publicar a release
-        if: startsWith(github.ref, 'refs/tags/instalador-v')
+        if: steps.versao.outputs.publicar == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: instalador-v${{ steps.versao.outputs.versao }}
+          target_commitish: ${{ github.sha }}
           name: Instalador VIctory-NVIDIA v${{ steps.versao.outputs.versao }}
           body_path: dist/notas.md
           files: |

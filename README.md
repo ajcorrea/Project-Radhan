@@ -33,7 +33,7 @@ Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256   # tem que dar o SHA-25
 > laudo do VirusTotal antes de executar.
 
 **Código e build.** O código do instalador está em [`instalador/`](instalador/) (GPL-3.0). O exe é gerado pelo
-GitHub Actions ([`instalador.yml`](.github/workflows/instalador.yml)) a cada tag `instalador-v*`, e sai publicado em
+GitHub Actions ([`instalador.yml`](.github/workflows/instalador.yml)) a cada versão nova em `instalador/VERSION`, e sai publicado em
 [Releases](https://github.com/ajcorrea/Victory-NVIDIA/releases) junto com o SHA-256. Também dá para rodar direto o
 script (`instalador\Instalador.cmd`) ou gerar o exe no seu PC (`instalador\gerar-exe.cmd`).
 
