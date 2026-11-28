@@ -23,4 +23,4 @@ foreach ($f in 'instalar-victory.ps1') {
     if ($somas[$f] -ne $h) { throw "$f nao confere com o SHA256SUMS.txt da release (baixado: $h)." }
 }
 Write-Host 'SHA-256 conferido. Abrindo o instalador...' -ForegroundColor Green
-Start-Process powershell.exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $dir 'instalar-victory.ps1')`"")
+Start-Process powershell.exe -ArgumentList @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $dir 'instalar-victory.ps1')`"", '-ViaWeb')

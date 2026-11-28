@@ -40,9 +40,24 @@ jobs:
           if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "instalador/VERSION inválido: '$v' (use 1.2.3)" }
           $existe = [bool](git tag --list "instalador-v$v")
           "versao=$v" >> $env:GITHUB_OUTPUT
-          "arquivo=$v.0" >> $env:GITHUB_OUTPUT
+          "arquivo=$v.$env:GITHUB_RUN_NUMBER" >> $env:GITHUB_OUTPUT
           "publicar=$(-not $existe)".ToLower() >> $env:GITHUB_OUTPUT
           Write-Host "Versão $v; tag já existe: $existe"
+
+      - name: Gravar versão e build no script
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $f = (Resolve-Path instalador\instalar-victory.ps1).Path
+          $t = [IO.File]::ReadAllText($f)
+          $v = '${{ steps.versao.outputs.versao }}'
+          $b = "$env:GITHUB_RUN_NUMBER ($($env:GITHUB_SHA.Substring(0, 7)))"
+          foreach ($par in @(@("`$AppVersao = '0.0.0'", "`$AppVersao = '$v'"), @("`$AppBuild = 'dev'", "`$AppBuild = '$b'"))) {
+            if (-not $t.Contains($par[0])) { throw "não achei a linha: $($par[0])" }
+            $t = $t.Replace($par[0], $par[1])
+          }
+          [IO.File]::WriteAllText($f, $t, (New-Object Text.UTF8Encoding $true))
+          Write-Host "Instalador v$v, build $b"
 
       - name: Gerar o exe (ps2exe)
         shell: powershell
@@ -106,11 +121,14 @@ jobs:
           | Script + atalho (zip) | ``Instalador-VIctory-script.zip``: ``$hashZip`` |
           | Assinatura | $assinado |
           | Gerado | GitHub Actions, a partir de ``$env:GITHUB_SHA`` (ps2exe ``-noConsole -noOutput -STA``) |
+          | Build | ``$env:GITHUB_RUN_NUMBER`` |
 
           Conferir: ``Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256``
 
           **Pelo script, sem o exe:** baixe o ``Instalador-VIctory-script.zip``, extraia e dê dois cliques em ``Instalador.cmd``
           (ou: ``powershell -STA -ExecutionPolicy Bypass -File .\instalar-victory.ps1``). O código é o mesmo do exe.
+
+          **Atualização:** a partir da v1.0.4, o instalador avisa quando sai uma versão nova e se atualiza sozinho (exe ou script).
 
           Nenhum arquivo do jogo é incluído ou baixado: você precisa do seu próprio dump.
           Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org) (quando assinado).

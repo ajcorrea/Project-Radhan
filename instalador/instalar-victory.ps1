@@ -9,10 +9,12 @@
 
   Abrir: dois cliques em Instalador.cmd, ou
     powershell -STA -ExecutionPolicy Bypass -File .\instalar-victory.ps1 [-Pasta C:\VIctory] [-Jogo 'D:\Dump\Jogo']
+  Ao abrir, confere se saiu uma versão nova do instalador e oferece atualizar (exe ou .ps1).
 #>
 param(
     [string]$Pasta = 'C:\Victory',
-    [string]$Jogo = ''
+    [string]$Jogo = '',
+    [switch]$ViaWeb    # aberto pelo web.ps1 (irm | iex)
 )
 
 # Pasta do programa: a do .ps1, ou a do .exe gerado pelo ps2exe (lá $PSScriptRoot fica vazio)
@@ -22,6 +24,7 @@ $AppDir = if ($PSScriptRoot) { $PSScriptRoot } else { [AppDomain]::CurrentDomain
 if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA' -and $PSCommandPath) {
     $a = @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Pasta', "`"$Pasta`"")
     if ($Jogo) { $a += @('-Jogo', "`"$Jogo`"") }
+    if ($ViaWeb) { $a += '-ViaWeb' }
     Start-Process powershell.exe -ArgumentList $a
     exit
 }
@@ -36,6 +39,19 @@ Add-Type -Namespace VicUi -Name Native -MemberDefinition @'
 
 $GitHub = 'https://github.com/ajcorrea/Victory-NVIDIA'
 $Upstream = 'https://github.com/trustno1-coder/VIctory-NVIDIA'
+
+# Versão e build do instalador: o workflow do GitHub grava as duas linhas abaixo ao publicar.
+$AppVersao = '0.0.0'
+$AppBuild = 'dev'
+if ($AppVersao -eq '0.0.0') {
+    # rodando do repositório: usa o instalador/VERSION, sem oferecer atualização
+    $vArq = Join-Path $AppDir 'VERSION'
+    if (Test-Path -LiteralPath $vArq) { $AppVersao = (Get-Content -LiteralPath $vArq -Raw).Trim(); $AppBuild = 'dev' }
+}
+# De onde está rodando: exe (ps2exe), .ps1 local, ou irm (web.ps1, baixado no %TEMP%)
+$ScriptAtual = $PSCommandPath
+$ExeAtual = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+$Modo = if ($ViaWeb) { 'irm' } elseif ($ScriptAtual) { 'ps1' } else { 'exe' }
 
 # ============================================================================ detecção do PC
 function Detectar-PC {
@@ -281,8 +297,9 @@ function Detectar-PC {
       <RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
 
-    <!-- cabeçalho: logo AJCorrea + GitHub -->
-    <Grid Grid.Row="0" Margin="0,0,0,16">
+    <!-- cabeçalho: logo AJCorrea + GitHub, e a faixa de versão nova do instalador -->
+    <StackPanel Grid.Row="0" Margin="0,0,0,16">
+    <Grid>
       <StackPanel Orientation="Horizontal">
         <Grid Width="42" Height="42">
           <Border CornerRadius="10" Background="{StaticResource Ambar}"/>
@@ -302,6 +319,17 @@ function Detectar-PC {
         <Run Text="github.com/ajcorrea/Victory-NVIDIA"/>
       </TextBlock>
     </Grid>
+    <Border x:Name="FaixaInst" Visibility="Collapsed" Margin="0,14,0,0" CornerRadius="6"
+            Background="#3A2C10" BorderBrush="#F2A93B" BorderThickness="1" Padding="12,6,6,6">
+      <Grid>
+        <TextBlock x:Name="FaixaTxt" Foreground="#F2A93B" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,200,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <Button x:Name="BtnAtuDepois" Content="Agora não" Style="{StaticResource Botao}" Margin="0,0,6,0"/>
+          <Button x:Name="BtnAtuInst" Content="Atualizar" Style="{StaticResource Primario}"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    </StackPanel>
 
     <Grid Grid.Row="1">
       <Grid.ColumnDefinitions>
@@ -449,11 +477,14 @@ function Detectar-PC {
                VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
     </Border>
 
-    <TextBlock Grid.Row="3" Margin="0,12,0,0" FontSize="11" Foreground="#6E7D92">
-      <Run Text="Baseado em "/>
-      <Run x:Name="LinkUp" Text="trustno1-coder/VIctory-NVIDIA" Foreground="#93A1B5" Cursor="Hand"/>
-      <Run Text=" (GPL-3.0). Nenhum arquivo do jogo é baixado."/>
-    </TextBlock>
+    <Grid Grid.Row="3" Margin="0,12,0,0">
+      <TextBlock FontSize="11" Foreground="#6E7D92">
+        <Run Text="Baseado em "/>
+        <Run x:Name="LinkUp" Text="trustno1-coder/VIctory-NVIDIA" Foreground="#93A1B5" Cursor="Hand"/>
+        <Run Text=" (GPL-3.0). Nenhum arquivo do jogo é baixado."/>
+      </TextBlock>
+      <TextBlock x:Name="InstVer" HorizontalAlignment="Right" FontSize="11" Foreground="#6E7D92"/>
+    </Grid>
   </Grid>
 </Window>
 '@
@@ -477,7 +508,8 @@ try {
 $ui = @{}
 foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', 'PcRam', 'PcWin', 'Pastas',
     'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
-    'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar') {
+    'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar',
+    'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois') {
     $ui[$n] = $win.FindName($n)
 }
 $conv = New-Object Windows.Media.BrushConverter
@@ -1260,7 +1292,7 @@ $ui.BtnInstalar.Add_Click({
     $S.Done = $false; $S.Ok = $false; $S.Error = $null; $S.Progress = 0; $S.Running = $true
     for ($i = 0; $i -lt 6; $i++) { $S.Steps[$i] = ''; Mostrar-Etapa $i '' }
     $ui.Log.Clear()
-    foreach ($n in 'Pastas', 'BtnInstalar', 'BtnJogar', 'BtnAbrir', 'Opcoes', 'BtnSalvar', 'BtnPadrao') { $ui[$n].IsEnabled = $false }
+    foreach ($n in 'Pastas', 'BtnInstalar', 'BtnJogar', 'BtnAbrir', 'Opcoes', 'BtnSalvar', 'BtnPadrao', 'BtnAtuInst') { $ui[$n].IsEnabled = $false }
     $ui.BtnInstalar.Content = 'Instalando...'
     $ui.Status.Text = 'Instalando. Pode deixar a janela aberta e fazer outra coisa.'
     New-Item -ItemType Directory -Force $p | Out-Null
@@ -1296,7 +1328,7 @@ $timer.Add_Tick({
     if ($S.Done) {
         $timer.Stop()
         $S.Running = $false
-        foreach ($n in 'Pastas', 'BtnInstalar', 'Opcoes', 'BtnSalvar', 'BtnPadrao') { $ui[$n].IsEnabled = $true }
+        foreach ($n in 'Pastas', 'BtnInstalar', 'Opcoes', 'BtnSalvar', 'BtnPadrao', 'BtnAtuInst') { $ui[$n].IsEnabled = $true }
         $ui.BtnAbrir.IsEnabled = $true
         Varrer-Pasta
         if ($S.Ok) {
@@ -1318,6 +1350,147 @@ $ui.BtnJogar.Add_Click({
     if (Test-Path $cmd) { Start-Process $cmd -WorkingDirectory $S.Config.Destino }
 })
 
+# ---------------------------------------------------------------------------- atualização do próprio instalador
+$modoTxt = @{ exe = 'exe'; ps1 = 'script (.ps1)'; irm = 'remoto (irm)' }[$Modo]
+$ui.InstVer.Text = 'Instalador v{0} · {1}' -f $AppVersao, $(if ($AppBuild -eq 'dev') { 'dev' } else { "build $AppBuild" })
+$ui.InstVer.ToolTip = "Rodando como $modoTxt."
+
+# consulta as releases do instalador (tags instalador-v*) e acha a mais nova
+$verificaInst = {
+    param($U, [string]$atual)
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $cab = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/vnd.github+json' }
+        $lista = Invoke-RestMethod -Uri 'https://api.github.com/repos/ajcorrea/Victory-NVIDIA/releases?per_page=30' -Headers $cab -TimeoutSec 10
+        $melhor = $null; $vm = [version]'0.0.0'
+        foreach ($r in @($lista)) {
+            if ($r.draft -or $r.prerelease -or $r.tag_name -notmatch '^instalador-v(\d+\.\d+\.\d+)$') { continue }
+            $v = [version]$Matches[1]
+            if ($v -gt $vm) { $vm = $v; $melhor = $r }
+        }
+        if ($melhor) {
+            $arqs = @{}
+            foreach ($a in @($melhor.assets)) { $arqs[$a.name] = $a.browser_download_url }
+            $U.Arquivos = $arqs; $U.Ultima = $vm.ToString(); $U.Pagina = $melhor.html_url
+            $U.Nova = $vm -gt [version]$atual
+        }
+        $U.Verificou = $true
+    } catch { $U.Verificou = $false }
+    $U.Done = $true
+}
+
+# baixa o exe ou o .ps1 novo e confere com o SHA256SUMS.txt da mesma release
+$baixaInst = {
+    param($U, [string]$nome, [string]$url, [string]$urlSomas)
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $ProgressPreference = 'SilentlyContinue'
+        $dir = Join-Path $env:TEMP 'Instalador-VIctory-atualizacao'
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        $arq = Join-Path $dir $nome
+        $somas = Join-Path $dir 'SHA256SUMS.txt'
+        Invoke-WebRequest -Uri $url -OutFile $arq -UseBasicParsing -TimeoutSec 180
+        Invoke-WebRequest -Uri $urlSomas -OutFile $somas -UseBasicParsing -TimeoutSec 30
+        $esperado = $null
+        foreach ($l in Get-Content $somas) {
+            if ($l -match '^([0-9A-Fa-f]{64})\s+(\S+)$' -and $Matches[2] -eq $nome) { $esperado = $Matches[1].ToUpper() }
+        }
+        if (-not $esperado) { throw "o SHA256SUMS.txt da release não lista o $nome" }
+        $h = (Get-FileHash $arq -Algorithm SHA256).Hash
+        if ($h -ne $esperado) { throw "o SHA-256 do $nome não confere com a release" }
+        if ($nome -like '*.exe') {
+            $sig = Get-AuthenticodeSignature $arq
+            if ($sig.Status -notin 'Valid', 'NotSigned') { throw "assinatura digital inválida ($($sig.Status))" }
+        }
+        $U.Baixado = $arq; $U.Ok = $true
+    } catch { $U.Erro = $_.Exception.Message; $U.Ok = $false }
+    $U.Done = $true
+}
+
+$U = [hashtable]::Synchronized(@{ Done = $false })
+$abrirPagina = $false
+function Rodar-Inst([scriptblock]$bloco, [object[]]$argumentos) {
+    $rs3 = [runspacefactory]::CreateRunspace(); $rs3.Open()
+    $j3 = [powershell]::Create(); $j3.Runspace = $rs3
+    [void]$j3.AddScript($bloco.ToString())
+    foreach ($a in $argumentos) { [void]$j3.AddArgument($a) }
+    [void]$j3.BeginInvoke()
+    $timerInst.Start()
+}
+function Verificar-Instalador {
+    if ($AppBuild -eq 'dev') { return }   # cópia do repositório: não se atualiza sozinha
+    $U.Clear(); $U.Done = $false; $U.Fase = 'verificar'
+    Rodar-Inst $verificaInst @($U, $AppVersao)
+}
+function Falha-Inst([string]$msg) {
+    $ui.FaixaTxt.Text = "Não deu para atualizar: $msg Baixe a v$($U.Ultima) na página da release."
+    $ui.BtnAtuInst.Content = 'Abrir página'; $script:abrirPagina = $true
+    $ui.BtnAtuInst.IsEnabled = $true; $ui.BtnAtuDepois.IsEnabled = $true
+}
+# troca o arquivo e reabre o instalador com as mesmas pastas
+function Trocar-Instalador([string]$novo) {
+    $argsNovo = @('-Pasta', "`"$($ui.TxtPasta.Text.Trim().Trim('"'))`"")
+    $jg = $ui.TxtJogo.Text.Trim().Trim('"')
+    if ($jg) { $argsNovo += @('-Jogo', "`"$jg`"") }
+    try {
+        if ($Modo -eq 'exe') {
+            # o Windows deixa renomear um exe aberto: o atual vira .old (apagado na próxima abertura)
+            $velho = "$ExeAtual.old"
+            if (Test-Path -LiteralPath $velho) { Remove-Item -LiteralPath $velho -Force }
+            [IO.File]::Move($ExeAtual, $velho)
+            try { Copy-Item -LiteralPath $novo -Destination $ExeAtual -Force }
+            catch { [IO.File]::Move($velho, $ExeAtual); throw }
+            Start-Process -FilePath $ExeAtual -ArgumentList $argsNovo -WorkingDirectory (Split-Path $ExeAtual)
+        } else {
+            Copy-Item -LiteralPath $novo -Destination $ScriptAtual -Force
+            $a = @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$ScriptAtual`"") + $argsNovo
+            if ($Modo -eq 'irm') { $a += '-ViaWeb' }
+            Start-Process powershell.exe -ArgumentList $a
+        }
+        $win.Close()
+    } catch {
+        $m = $_.Exception.Message
+        if ($_.Exception -is [UnauthorizedAccessException]) { $m = 'sem permissão para trocar o arquivo nesta pasta.' }
+        Falha-Inst $m
+    }
+}
+
+$timerInst = New-Object Windows.Threading.DispatcherTimer
+$timerInst.Interval = [TimeSpan]::FromMilliseconds(300)
+$timerInst.Add_Tick({
+    if (-not $U.Done) { return }
+    $timerInst.Stop()
+    if ($U.Fase -eq 'verificar') {
+        if (-not $U.Verificou) { $ui.InstVer.ToolTip = "Rodando como $modoTxt. Não foi possível verificar se há versão nova."; return }
+        if ($U.Nova) {
+            $ui.FaixaTxt.Text = if ($Modo -eq 'irm') {
+                "Você está rodando uma versão antiga do instalador (v$AppVersao). A atual é a v$($U.Ultima)."
+            } else { "Nova versão do instalador: v$($U.Ultima). Você tem a v$AppVersao." }
+            $ui.BtnAtuInst.IsEnabled = -not $S.Running
+            $ui.FaixaInst.Visibility = 'Visible'
+        } else {
+            $ui.InstVer.ToolTip = "Rodando como $modoTxt. É a versão mais nova."
+        }
+    } elseif ($U.Ok) {
+        Trocar-Instalador $U.Baixado
+    } else {
+        Falha-Inst "$($U.Erro)."
+    }
+})
+
+$ui.BtnAtuInst.Add_Click({
+    if ($S.Running) { return }
+    if ($script:abrirPagina -or -not $U.Arquivos) { if ($U.Pagina) { Start-Process $U.Pagina } else { Start-Process "$GitHub/releases" }; return }
+    $nome = if ($Modo -eq 'exe') { 'Instalador-VIctory.exe' } else { 'instalar-victory.ps1' }
+    $url = $U.Arquivos[$nome]; $urlS = $U.Arquivos['SHA256SUMS.txt']
+    if (-not $url -or -not $urlS) { Falha-Inst "a release não tem o $nome."; return }
+    $ui.BtnAtuInst.IsEnabled = $false; $ui.BtnAtuDepois.IsEnabled = $false
+    $ui.BtnAtuInst.Content = 'Baixando...'
+    $U.Done = $false; $U.Fase = 'baixar'; $U.Ok = $false; $U.Erro = $null
+    Rodar-Inst $baixaInst @($U, $nome, $url, $urlS)
+})
+$ui.BtnAtuDepois.Add_Click({ $ui.FaixaInst.Visibility = 'Collapsed' })
+
 $win.Add_Closing({
     param($sender, $e)
     if ($S.Running) {
@@ -1338,5 +1511,9 @@ $win.Add_SourceInitialized({
 })
 try { [void][VicUi.Native]::ShowWindow([VicUi.Native]::GetConsoleWindow(), 0) } catch {}
 
-$win.Add_ContentRendered({ Varrer-Pasta; Varrer-Jogo })
+$win.Add_ContentRendered({
+    Varrer-Pasta; Varrer-Jogo; Verificar-Instalador
+    # sobra da troca do exe (a versão anterior, renomeada para .old)
+    if ($Modo -eq 'exe') { try { Remove-Item -LiteralPath "$ExeAtual.old" -Force -ErrorAction Stop } catch {} }
+})
 [void]$win.ShowDialog()

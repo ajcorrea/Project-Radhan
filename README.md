@@ -10,6 +10,9 @@
 
 **[⬇ Baixar o Instalador-VIctory.exe](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory.exe)** · Windows 10/11 · [todas as versões](https://github.com/ajcorrea/Victory-NVIDIA/releases)
 
+A versão e o build do instalador aparecem no rodapé da tela. A partir da v1.0.4, ao abrir, ele confere se saiu uma versão
+nova e oferece **Atualizar**: baixa o exe (ou o `.ps1`), confere o SHA-256 com a release, troca o arquivo e reabre.
+
 ### Sem o exe: pelo PowerShell
 
 É o mesmo programa do exe, em PowerShell legível. Escolha uma das três formas:
