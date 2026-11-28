@@ -1,0 +1,134 @@
+# Builds experimentais do VIctory-NVIDIA (AJCorrea): compila o victory.exe da branch victory-exp
+# num Windows do GitHub e publica uma pré-release victory-exp-<commit> com:
+#   VIctory-exp-<commit>.zip  código-fonte daquele commit (GPL-3.0) + target\release\victory.exe
+#   victory.exe, build.json (o que a build tem), SHA256SUMS.txt
+#
+# Publicar uma build: atualize victory-exp/build.json no main (commit da branch victory-exp,
+# base oficial, PRs, resultado do teste) e faça push. Se a tag já existir, só compila.
+# As pré-releases não viram "latest": o instalador e o irm continuam pegando só instalador-v*.
+name: Build experimental (victory.exe)
+
+on:
+  push:
+    branches: [main]
+    paths: ['victory-exp/**', '.github/workflows/victory-exp.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: meta
+          fetch-depth: 0
+
+      - name: O que compilar
+        id: info
+        shell: pwsh
+        run: |
+          $b = Get-Content meta/victory-exp/build.json -Raw | ConvertFrom-Json
+          if ($b.commit -notmatch '^[0-9a-f]{40}$') { throw "build.json: commit inválido '$($b.commit)'" }
+          $curto = $b.commit.Substring(0, 7)
+          $tag = "victory-exp-$curto"
+          $existe = [bool](git -C meta tag --list $tag)
+          "commit=$($b.commit)" >> $env:GITHUB_OUTPUT
+          "curto=$curto" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "publicar=$(-not $existe)".ToLower() >> $env:GITHUB_OUTPUT
+          Write-Host "Build $tag (commit $($b.commit)); tag já existe: $existe"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.info.outputs.commit }}
+          path: src
+
+      - name: Rust (versão do rust-toolchain.toml)
+        shell: pwsh
+        working-directory: src
+        run: |
+          rustup show active-toolchain
+          rustc --version; cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src
+
+      - name: Compilar o victory.exe
+        shell: pwsh
+        working-directory: src
+        run: cargo build --release --locked -p victory
+
+      - name: Montar os arquivos
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $curto = '${{ steps.info.outputs.curto }}'
+          New-Item -ItemType Directory -Force dist, pacote | Out-Null
+          # código do commit (sem .git e target) + o exe em target\release, como numa compilação local
+          Get-ChildItem src -Force | Where-Object { $_.Name -notin '.git', 'target' } | Copy-Item -Destination pacote -Recurse -Force
+          New-Item -ItemType Directory -Force pacote/target/release | Out-Null
+          Copy-Item src/target/release/victory.exe pacote/target/release/
+          Copy-Item src/target/release/victory.exe dist/
+          $zip = "dist/VIctory-exp-$curto.zip"
+          Compress-Archive -Path pacote/* -DestinationPath $zip -Force
+          $b = Get-Content meta/victory-exp/build.json -Raw | ConvertFrom-Json
+          $exeHash = (Get-FileHash dist/victory.exe -Algorithm SHA256).Hash
+          $info = [ordered]@{
+            nome = $curto; commit = $b.commit; base = $b.base; prs = @($b.prs)
+            testada = $b.testada; observacao = $b.observacao
+            data = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            build = [int]$env:GITHUB_RUN_NUMBER; zip = "VIctory-exp-$curto.zip"; exe_sha256 = $exeHash
+          }
+          $info | ConvertTo-Json -Depth 4 | Set-Content dist/build.json -Encoding utf8
+          Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name
+          } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          $prs = ($b.prs | ForEach-Object { "[#$_](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/$_)" }) -join ' · '
+          @"
+          **Build experimental** do VIctory-NVIDIA, por AJCorrea. Não é a versão oficial.
+
+          | | |
+          |---|---|
+          | Commit | ``$($b.commit)`` (branch ``victory-exp``) |
+          | Base oficial | [trustno1-coder/VIctory-NVIDIA ``$($b.base.Substring(0,7))``](https://github.com/trustno1-coder/VIctory-NVIDIA/commit/$($b.base)) |
+          | PRs | $prs |
+          | Testada | $($b.testada) |
+          | victory.exe (SHA-256) | ``$exeHash`` |
+
+          $($b.observacao)
+
+          O ``VIctory-exp-$curto.zip`` traz o código-fonte deste commit (GPL-3.0) e o ``victory.exe`` em ``target\release``.
+          Os arquivos da NVIDIA e da AMD não vão no pacote (licenças próprias): o instalador baixa no seu PC, como na versão oficial.
+          Use pela aba **Builds experimentais** do instalador. Sem assinatura digital.
+          "@ -replace '(?m)^ {10}', '' | Set-Content dist/notas.md -Encoding utf8
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Guardar o resultado
+        uses: actions/upload-artifact@v4
+        with:
+          name: victory-exp-${{ steps.info.outputs.curto }}
+          path: |
+            dist/VIctory-exp-*.zip
+            dist/victory.exe
+            dist/build.json
+            dist/SHA256SUMS.txt
+
+      - name: Publicar a pré-release
+        if: steps.info.outputs.publicar == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.info.outputs.tag }}
+          target_commitish: ${{ steps.info.outputs.commit }}
+          name: Build experimental ${{ steps.info.outputs.curto }}
+          body_path: dist/notas.md
+          prerelease: true
+          make_latest: false
+          files: |
+            dist/VIctory-exp-*.zip
+            dist/victory.exe
+            dist/build.json
+            dist/SHA256SUMS.txt

@@ -1,0 +1,7 @@
+{
+  "commit": "d3d6c221dfb29a142f9470d0b047c2fbf5a7c0f9",
+  "base": "63b902fe1720a5188ee79d94a88c8de0470f6349",
+  "prs": [850, 856, 881, 891, 884],
+  "testada": "RTX 3060 Ti 8 GB: cerca de 3x menos travadas acima de 100 ms; FPS médio praticamente igual",
+  "observacao": "Fora desta build: #890 (dobrou o tempo de quadro numa placa de 8 GB de desktop) e #849 (deixou o jogo ~9x mais lento)."
+}
