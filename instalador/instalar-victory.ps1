@@ -387,7 +387,7 @@ function Detectar-PC {
                 <TextBlock Text="Pastas" Style="{StaticResource Titulo}"/>
                 <Grid x:Name="Pastas">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="24"/><RowDefinition Height="30"/><RowDefinition Height="34"/></Grid.RowDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="36"/><RowDefinition Height="24"/><RowDefinition Height="30"/><RowDefinition Height="20"/><RowDefinition Height="30"/><RowDefinition Height="34"/></Grid.RowDefinitions>
                   <TextBlock Text="Instalar em" Style="{StaticResource Rotulo}"/>
                   <TextBox Grid.Column="1" x:Name="TxtPasta" Style="{StaticResource Campo}" Margin="0,0,6,0" Height="30"/>
                   <Button Grid.Column="2" x:Name="BtnPasta" Content="…" Style="{StaticResource Botao}" Width="34" Height="30" Padding="0" ToolTip="Escolher pasta"/>
@@ -397,9 +397,18 @@ function Detectar-PC {
                   <Button Grid.Row="1" Grid.Column="2" x:Name="BtnJogo" Content="…" Style="{StaticResource Botao}" Width="34" Height="30" Padding="0" ToolTip="Escolher pasta"/>
                   <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="JogoInfo" FontSize="11" Foreground="{StaticResource Suave}"
                              VerticalAlignment="Top" TextTrimming="CharacterEllipsis"/>
-                  <CheckBox Grid.Row="3" Grid.Column="1" x:Name="Preload" Content="Preparar shaders (evita travadas)" Style="{StaticResource Caixa}"
+                  <TextBlock Grid.Row="3" Text="victory.exe" Style="{StaticResource Rotulo}"/>
+                  <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <RadioButton x:Name="ModoCompilar" GroupName="ModoExe" Content="Compilar no PC" Style="{StaticResource SegP}" IsChecked="True"
+                                 ToolTip="Compila o victory.exe na sua máquina: precisa de Git, Rust e Visual Studio C++ (cerca de 8 GB no C:)"/>
+                    <RadioButton x:Name="ModoPronto" GroupName="ModoExe" Content="Pronto (baixar)" Style="{StaticResource SegP}"
+                                 ToolTip="victory.exe da versão oficial, compilado pelo GitHub Actions do ajcorrea/Victory-NVIDIA (SHA-256 conferido). Sem Git, Rust ou Visual Studio."/>
+                  </StackPanel>
+                  <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" x:Name="ProntoInfo" FontSize="11" Foreground="{StaticResource Suave}"
+                             VerticalAlignment="Top" TextTrimming="CharacterEllipsis"/>
+                  <CheckBox Grid.Row="5" Grid.Column="1" x:Name="Preload" Content="Preparar shaders (evita travadas)" Style="{StaticResource Caixa}"
                             VerticalAlignment="Center" ToolTip="victory.exe preload: 30 min ou mais na 1ª vez"/>
-                  <Button Grid.Row="4" Grid.Column="1" x:Name="BtnVerificar" Content="Verificar arquivos" Style="{StaticResource Botao}"
+                  <Button Grid.Row="6" Grid.Column="1" x:Name="BtnVerificar" Content="Verificar arquivos" Style="{StaticResource Botao}"
                           HorizontalAlignment="Left" VerticalAlignment="Center" Padding="10,3" FontSize="11"
                           ToolTip="Confere os arquivos do jogo com um dump que funciona (SHA-256): básica ou completa"/>
                 </Grid>
@@ -550,7 +559,7 @@ try {
     }
 } catch {}
 $ui = @{}
-foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', 'PcRam', 'PcWin', 'PcDx', 'PcWg', 'PcWgTxt', 'Pastas',
+foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', 'PcRam', 'PcWin', 'PcDx', 'PcWg', 'PcWgTxt', 'ModoCompilar', 'ModoPronto', 'ProntoInfo', 'Pastas',
     'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
     'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar',
     'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois', 'BtnSalvarLog',
@@ -586,7 +595,7 @@ for ($i = 0; $i -lt 6; $i++) {
     [Windows.Controls.Grid]::SetColumn($st, 2)
     $g.Children.Add($num) | Out-Null; $g.Children.Add($nome) | Out-Null; $g.Children.Add($st) | Out-Null
     $ui.Etapas.Children.Add($g) | Out-Null
-    $etapaUi += , @($num, $t, $st)
+    $etapaUi += , @($num, $t, $st, $nome)
 }
 $estilos = @{
     ''      = @('#3A475A', 'Transparent', '#93A1B5', '')
@@ -594,6 +603,7 @@ $estilos = @{
     'ok'    = @('#57C891', '#57C891', '#10301F', 'pronto')
     'skip'  = @('#3A475A', 'Transparent', '#6E7D92', 'pulado')
     'fail'  = @('#EF6B61', '#EF6B61', '#3A0F0B', 'falhou')
+    'off'   = @('#2A3442', 'Transparent', '#4F5D70', '')
 }
 function Mostrar-Etapa([int]$i, [string]$estado) {
     $e = $estilos[$estado]
@@ -603,6 +613,7 @@ function Mostrar-Etapa([int]$i, [string]$estado) {
     $etapaUi[$i][1].Text = if ($estado -eq 'ok') { [string][char]0x2713 } elseif ($estado -eq 'fail') { '!' } else { [string]($i + 1) }
     $etapaUi[$i][2].Text = $e[3]
     $etapaUi[$i][2].Foreground = Pincel $(if ($estado -eq 'fail') { '#EF6B61' } elseif ($estado -eq 'run') { '#F2A93B' } else { '#93A1B5' })
+    $etapaUi[$i][3].Opacity = $(if ($estado -eq 'off') { 0.4 } else { 1 })
 }
 
 # ---------------------------------------------------------------------------- preencher com o PC
@@ -887,14 +898,22 @@ $varredura = {
     $res.Git = Test-Path (Join-Path $dest '.git')
     $exe = Join-Path $dest 'target\release\victory.exe'
     $res.Exe = Test-Path $exe
-    if ($res.Git) {
+    # victory.exe pronto (baixado): build-oficial.json diz de qual commit oficial ele é
+    $mp = Join-Path $dest 'build-oficial.json'
+    if (Test-Path $mp) { try { $res.Pronto = Get-Content $mp -Raw | ConvertFrom-Json } catch {} }
+    if ($res.Pronto -and -not $res.Git) {
+        # instalado pelo zip, sem git: o código conta como baixado, na versão da marca
+        $res.Git = $true; $res.SemGit = $true
+        $res.Commit = [string]$res.Pronto.nome
+        try { $res.CommitData = ([datetime]$res.Pronto.commit_data).ToLocalTime().ToString('dd/MM HH:mm') } catch {}
+    } elseif ($res.Git) {
         if (Get-Command git -ErrorAction SilentlyContinue) {
             $res.Commit = (git -C $dest log -1 --format='%h' 2>$null) -join ''
             $res.CommitData = (git -C $dest log -1 --format='%cd' --date=format:'%d/%m %H:%M' 2>$null) -join ''
         } else { $res.Commit = 'instalado' }
     }
     if ($res.Exe) { $i = Get-Item $exe; $res.ExeData = $i.LastWriteTime; $res.ExeB = $i.Length }
-    if ($res.Git) {
+    if ($res.Git -and -not $res.SemGit -and -not $res.Pronto) {
         # código mais novo que o victory.exe (puxado, mas não compilado)?
         $ref = Join-Path $dest '.git\refs\heads\main'
         if (-not (Test-Path $ref)) { $ref = Join-Path $dest '.git\HEAD' }
@@ -948,9 +967,28 @@ $varredura = {
 $varreduraOnline = {
     param($R, [int]$geracao, [string]$dest)
     $o = @{ Atras = 0; Verificou = $false }
-    if ((Test-Path (Join-Path $dest '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
-        $local = (git -C $dest rev-parse HEAD 2>$null) -join ''
-        $cab = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/vnd.github+json' }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $cab = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/vnd.github+json' }
+    # a versão pronta mais nova (pré-releases victory-oficial-<commit> do ajcorrea/Victory-NVIDIA)
+    try {
+        $rels = Invoke-RestMethod -Uri 'https://api.github.com/repos/ajcorrea/Victory-NVIDIA/releases?per_page=30' -Headers $cab -TimeoutSec 15
+        $rl = @($rels) | Where-Object { -not $_.draft -and $_.tag_name -like 'victory-oficial-*' } | Sort-Object { [datetime]$_.created_at } -Descending | Select-Object -First 1
+        if ($rl) {
+            $arqs = @{}; foreach ($a in @($rl.assets)) { $arqs[$a.name] = $a.browser_download_url }
+            $w = Invoke-WebRequest -Uri $arqs['build.json'] -Headers @{ 'User-Agent' = 'AJCorrea-Instalador' } -TimeoutSec 15 -UseBasicParsing
+            $txt = if ($w.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($w.Content) } else { [string]$w.Content }
+            $b = $txt.TrimStart([char]0xFEFF) | ConvertFrom-Json
+            if ($b.commit -match '^[0-9a-f]{40}$' -and $b.exe_sha256 -and $arqs['victory.exe'] -and $arqs[$b.zip]) {
+                $o.Pronto = @{ Nome = [string]$b.nome; Commit = [string]$b.commit; ExeHash = [string]$b.exe_sha256; ZipHash = [string]$b.zip_sha256
+                               ExeUrl = $arqs['victory.exe']; ZipUrl = $arqs[$b.zip]; Bytes = [int64]$b.exe_bytes
+                               Data = ([datetime]$b.data).ToLocalTime(); Json = $txt.TrimStart([char]0xFEFF) }
+            }
+        }
+    } catch {}
+    $local = ''
+    if ((Test-Path (Join-Path $dest '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) { $local = (git -C $dest rev-parse HEAD 2>$null) -join '' }
+    elseif (Test-Path (Join-Path $dest 'build-oficial.json')) { try { $local = [string](Get-Content (Join-Path $dest 'build-oficial.json') -Raw | ConvertFrom-Json).commit } catch {} }
+    if ($local) {
         try {
             $cmp = Invoke-RestMethod -Uri "https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/compare/$local...main?t=$([DateTime]::UtcNow.Ticks)" -Headers $cab -TimeoutSec 10
             $o.Atras = [int]$cmp.ahead_by
@@ -962,8 +1000,10 @@ $varreduraOnline = {
             $o.Verificou = $true
         } catch {
             # sem API (limite ou rede): pelo menos o commit mais novo
-            $remoto = ((git ls-remote https://github.com/trustno1-coder/VIctory-NVIDIA.git refs/heads/main 2>$null) -join '') -split '\s' | Select-Object -First 1
-            if ($remoto) { $o.Verificou = $true; if ($remoto -ne $local) { $o.Atras = -1 } }
+            if (Get-Command git -ErrorAction SilentlyContinue) {
+                $remoto = ((git ls-remote https://github.com/trustno1-coder/VIctory-NVIDIA.git refs/heads/main 2>$null) -join '') -split '\s' | Select-Object -First 1
+                if ($remoto) { $o.Verificou = $true; if ($remoto -ne $local) { $o.Atras = -1 } }
+            }
         }
         try {
             $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/releases/latest' -Headers $cab -TimeoutSec 10
@@ -982,6 +1022,28 @@ function Iniciar-Job($bloco, [object[]]$args2) {
     [void]$j.BeginInvoke()
 }
 $script:aplicou = @{}
+$script:modoTocado = $false
+function Mostrar-Modo {
+    $pr = [bool]$ui.ModoPronto.IsChecked
+    if (-not $S.Running) { foreach ($i in 0, 3) { Mostrar-Etapa $i $(if ($pr) { 'off' } else { '' }) } }
+    $o = $script:resOnline
+    if (-not $pr) {
+        $ui.ProntoInfo.Text = 'Compila na sua máquina: Git, Rust e Visual Studio C++ (cerca de 8 GB no C:).'
+        $ui.ProntoInfo.Foreground = Pincel '#93A1B5'
+    } elseif (-not $script:aplicou.Online) {
+        $ui.ProntoInfo.Text = 'Procurando o victory.exe pronto' + @('.', '..', '...')[$script:giro % 3]
+        $ui.ProntoInfo.Foreground = Pincel '#93A1B5'
+    } elseif ($o -and $o.Pronto) {
+        $ui.ProntoInfo.Text = 'Oficial {0} · {1} · {2} · sem Git, Rust ou Visual Studio' -f $o.Pronto.Nome, $o.Pronto.Data.ToString('dd/MM HH:mm'), (Fmt-Bytes $o.Pronto.Bytes)
+        $ui.ProntoInfo.Foreground = Pincel '#93A1B5'
+    } else {
+        $ui.ProntoInfo.Text = 'Nenhum victory.exe pronto encontrado (sem internet?): use Compilar no PC.'
+        $ui.ProntoInfo.Foreground = Pincel '#F2A93B'
+    }
+}
+$ui.ModoCompilar.Add_Checked({ $script:modoTocado = $true; $ui.Erro.Visibility = 'Collapsed'; Mostrar-Modo; Mostrar-Aviso })
+$ui.ModoPronto.Add_Checked({ $script:modoTocado = $true; $ui.Erro.Visibility = 'Collapsed'; Mostrar-Modo; Mostrar-Aviso })
+Mostrar-Modo
 function Varrer-Pasta {
     if ($S.Running) { return }
     try { Atualizar-DicaLogs } catch {}
@@ -1005,7 +1067,16 @@ function Selo([string]$texto, [string]$fundo, [string]$cor) {
 function Mostrar-Aviso {
     $res = $script:resLocal; $o = $script:resOnline
     if (-not $res) { return }
-    if ($res.Git -and $o -and $o.Atras -ne 0) {
+    $usaPronto = $ui.ModoPronto.IsChecked -and $o -and $o.Pronto
+    if ($res.Git -and $usaPronto -and $res.Pronto -and [string]$res.Pronto.commit -ne $o.Pronto.Commit) {
+        $ui.AvisoTxt.Text = '{0} victory.exe pronto novo: {1} ({2}). Clique em Atualizar.' -f [char]0x2191, $o.Pronto.Nome, $o.Pronto.Data.ToString('dd/MM HH:mm')
+        $ui.AvisoNovo.ToolTip = 'Versão oficial já compilada pelo GitHub Actions.'
+        $ui.AvisoNovo.Visibility = 'Visible'
+    } elseif ($res.Git -and $usaPronto -and $res.Pronto -and $o.Atras -ne 0) {
+        $ui.AvisoTxt.Text = '{0} O oficial tem commits novos; o victory.exe pronto sai em até 2 horas.' -f [char]0x2191
+        $ui.AvisoNovo.ToolTip = 'Para usar agora, escolha Compilar no PC.'
+        $ui.AvisoNovo.Visibility = 'Visible'
+    } elseif ($res.Git -and $o -and $o.Atras -ne 0 -and -not ($usaPronto -and $res.Pronto)) {
         $ui.AvisoTxt.Text = if ($o.Atras -gt 0) {
             '{0} {1} commits novos no VIctory-NVIDIA (o mais novo de {2}). Clique em Atualizar e compilar.' -f [char]0x2191, $o.Atras, $o.NovoData.ToString('dd/MM HH:mm')
         } else { '{0} Há uma versão nova no VIctory-NVIDIA. Clique em Atualizar e compilar.' -f [char]0x2191 }
@@ -1064,13 +1135,14 @@ $timerCache.Add_Tick({
         $ui.InstArq.Text = if ($res.Git) { ('{0}  /  {1}' -f $(if ($res.Nvidia) { 'DLSS ✓' } else { 'DLSS —' }), $(if ($res.Amd) { 'FSR ✓' } else { 'FSR —' })) } else { '—' }
         if ($res.JogoExe -and -not $ui.TxtJogo.Text.Trim()) { $ui.TxtJogo.Text = Split-Path $res.JogoExe }
         Mostrar-DX $res.Agility ([bool]$res.Exe)
+        if ($res.Pronto -and -not $script:modoTocado) { $ui.ModoPronto.IsChecked = $true; $script:modoTocado = $false }
         if ($script:pastaOpcoes -ne (Destino-Atual)) { Carregar-Opcoes (Destino-Atual) }
-        if (-not $res.Git) { $script:aplicou.Online = $true }
     }
     # 2) online: commits novos (o indicador gira enquanto confere)
     if ($script:aplicou.Rapido -and -not $script:aplicou.Online) {
-        if ($R.OnlineDone) { $script:aplicou.Online = $true; $script:resOnline = $R.Online }
+        if ($R.OnlineDone) { $script:aplicou.Online = $true; $script:resOnline = $R.Online; if ($ui.Erro.Text -like 'Ainda procurando*') { $ui.Erro.Visibility = 'Collapsed' } }
         Mostrar-Aviso
+        Mostrar-Modo
     }
     # 3) cache e pipelines
     if ($R.Done -and -not $script:aplicou.Cache) {
@@ -1263,7 +1335,9 @@ $worker = {
             Log "Instalando $nome pelo winget (o Windows pode pedir confirmação)..."
             $c = Rodar 'winget' "install --id $id -e --source winget --accept-package-agreements --accept-source-agreements $extra"
             if ($c -eq 0 -or $c -eq -1978335189) { Atualizar-Path; return }
-            Log "O winget não conseguiu instalar $nome (código $c): baixando do site oficial..." 'warn'
+            $motivo = Erro-Conhecido (($script:saida -join ' ') + " $c")
+            if ($motivo -eq 'falta espaço no disco') { Falhar "não foi possível instalar ${nome}: falta espaço no disco. Libere espaço no C: (o Visual Studio C++ ocupa uns 7 GB) e tente de novo." }
+            Log "O winget não conseguiu instalar $nome (código $c$(if ($motivo) { ": $motivo" })): baixando do site oficial..." 'warn'
         } else {
             Log "winget não encontrado (comum no Windows 10): baixando $nome do site oficial..."
         }
@@ -1294,9 +1368,46 @@ $worker = {
         }
         Log "Instalando $nome (sem janelas, pode demorar)..."
         $c = Rodar $arq $silencioso $pasta
-        if ($c -ne 0 -and $c -ne 3010) { Falhar "o instalador de $nome terminou com o código $c." }
+        if ($c -ne 0 -and $c -ne 3010) {
+            $motivo = Erro-Conhecido "$c"
+            Falhar "o instalador de $nome terminou com o código $c$(if ($motivo) { " ($motivo)" })."
+        }
         if ($c -eq 3010) { Log "$nome pede reiniciar o PC no fim (pode continuar agora)." 'warn' }
         Atualizar-Path
+    }
+    # espaço livre: falha logo no começo, em vez de o Visual Studio ou a compilação falharem no meio
+    function Livre-GB([string]$caminho) {
+        try { [math]::Round((New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($caminho))).AvailableFreeSpace / 1GB, 1) } catch { -1 }
+    }
+    function Conferir-Espaco {
+        $precisa = @{}
+        function Somar([string]$caminho, [double]$gb, [string]$porque) {
+            $u = ([IO.Path]::GetPathRoot($caminho)).ToUpper()
+            if (-not $precisa[$u]) { $precisa[$u] = @{ GB = 0; Itens = @() } }
+            $precisa[$u].GB += $gb; $precisa[$u].Itens += $porque
+        }
+        $semExe = -not (Test-Path (Join-Path $C.Destino 'target\release\victory.exe'))
+        if ($C.Pronto) { Somar $C.Destino 0.5 'victory.exe pronto e código' }
+        elseif (-not $C.Exp) {
+            if (-not (Msvc)) { Somar ${env:ProgramFiles(x86)} 7 'Visual Studio C++' }
+            if ($semExe) { Somar $C.Destino 4 'compilação' } else { Somar $C.Destino 1 'compilação' }
+        }
+        $sh = Join-Path $env:LOCALAPPDATA 'victory\cache\shaders'
+        if ($C.Preload -and -not (Test-Path $sh)) { Somar $env:LOCALAPPDATA 6 'shaders' }
+        foreach ($u in $precisa.Keys) {
+            $livre = Livre-GB $u
+            if ($livre -ge 0 -and $livre -lt $precisa[$u].GB) {
+                Falhar ("falta espaço no disco {0} {1} GB livres, a instalação precisa de uns {2} GB ({3}). Libere espaço e tente de novo." -f $u.TrimEnd('\'), $livre, $precisa[$u].GB, ($precisa[$u].Itens -join ', '))
+            }
+            Log ("Espaço no disco {0} {1} GB livres (precisa de uns {2} GB)" -f $u.TrimEnd('\'), $livre, $precisa[$u].GB) 'ok'
+        }
+    }
+    # códigos de saída conhecidos dos instaladores (Visual Studio e outros)
+    function Erro-Conhecido([string]$texto) {
+        if ($texto -match '2147942512|0x80070070|-2147024784') { return 'falta espaço no disco' }
+        if ($texto -match '\b1602\b') { return 'instalação cancelada' }
+        if ($texto -match '\b1618\b') { return 'outra instalação do Windows em andamento: espere terminar' }
+        return $null
     }
     $urlGit = {
         $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{ 'User-Agent' = 'AJCorrea-Instalador' } -TimeoutSec 30
@@ -1311,10 +1422,13 @@ $worker = {
         New-Item -ItemType Directory -Force $C.Pasta | Out-Null
         Atualizar-Path
 
+        Conferir-Espaco
+
         # 1. ferramentas
-        $atual = 0; Etapa 0 'run'
-        if ($C.Exp) { Log 'Build experimental: o victory.exe já vem compilado (sem Git, Rust ou Visual Studio)' 'ok' }
+        $atual = 0
+        if ($C.Exp -or $C.Pronto) { Etapa 0 'off'; Log 'victory.exe já compilado: sem Git, Rust ou Visual Studio' 'ok' }
         else {
+        Etapa 0 'run'
         if (Tem 'git') { Log "Git: $((git --version) -join ' ')" 'ok' } else { Instalar-Ferramenta 'Git' 'Git.Git' '' $urlGit 'git-instalador.exe' '/VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES'; if (-not (Tem 'git')) { Falhar 'Git instalado, mas não encontrado. Abra o instalador de novo.' } }
         if (Tem 'rustup') { Log "Rust: $((rustup --version 2>$null) | Select-Object -First 1)" 'ok' } else { Instalar-Ferramenta 'Rust (rustup)' 'Rustlang.Rustup' '' $urlRust 'rustup-init.exe' '-y --profile minimal --default-toolchain stable' 'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe.sha256'; if (-not (Tem 'rustup')) { Falhar 'Rust instalado, mas não encontrado. Abra o instalador de novo.' } }
         $m = Msvc
@@ -1324,17 +1438,66 @@ $worker = {
             if (-not (Msvc)) { Falhar 'O compilador C++ não foi encontrado depois da instalação. Reinicie o PC e rode de novo.' }
             Log 'MSVC instalado' 'ok'
         }
+        Etapa 0 'ok'
         }
-        Etapa 0 'ok'; $S.Progress += $C.Pesos[0]
+        $S.Progress += $C.Pesos[0]
 
         # 2. código
         $atual = 1; Etapa 1 'run'
-        if ($C.Exp) {
+        $marcaPronto = Join-Path $dest 'build-oficial.json'
+        $temGit = (Test-Path (Join-Path $dest '.git')) -and (Tem 'git')
+        if ($C.Pronto) {
+            $P = $C.Pronto
+            $tmp = Join-Path $env:TEMP 'Instalador-VIctory-pronto'
+            New-Item -ItemType Directory -Force $tmp | Out-Null
+            $exe = Join-Path $dest 'target\release\victory.exe'
+            if ($temGit) {
+                # pasta com git (compilada antes): leva o código ao commit do exe pronto e troca só o exe
+                $mud = git -C $dest status --porcelain --untracked-files=no
+                if ($mud) { Log 'Há arquivos alterados no repositório: o código fica como está.' 'warn' }
+                else {
+                    Log "Levando o código ao commit do victory.exe pronto ($($P.Nome))..."
+                    Rodar 'git' "-C `"$dest`" fetch origin main" | Out-Null
+                    if ((Rodar 'git' "-C `"$dest`" merge --ff-only $($P.Commit)") -ne 0) { Log 'Não deu para levar o código a esse commit: os scripts podem não bater com o exe.' 'warn' }
+                }
+                $novo = Join-Path $tmp "victory-$($P.Nome).exe"
+                Log ("Baixando o victory.exe pronto {0} ({1:N0} MB)..." -f $P.Nome, ($P.Bytes / 1MB))
+                Invoke-WebRequest -Uri $P.ExeUrl -OutFile $novo -UseBasicParsing -TimeoutSec 600
+                if ((Get-FileHash $novo -Algorithm SHA256).Hash -ne $P.ExeHash.ToUpper()) { Falhar 'o victory.exe baixado não confere com o SHA-256 publicado.' }
+                Log 'SHA-256 do victory.exe conferido' 'ok'
+                New-Item -ItemType Directory -Force (Split-Path $exe) | Out-Null
+                if (Test-Path $exe) {
+                    $velho = "$exe.trocar"
+                    if (Test-Path $velho) { Remove-Item $velho -Force }
+                    Rename-Item $exe (Split-Path $velho -Leaf)
+                    try { Copy-Item $novo $exe -Force } catch { Rename-Item $velho (Split-Path $exe -Leaf); throw }
+                    Remove-Item $velho -Force -ErrorAction SilentlyContinue
+                } else { Copy-Item $novo $exe -Force }
+            } else {
+                # sem git: o zip da versão pronta traz o código daquele commit e o exe em target\release
+                $zip = Join-Path $tmp "VIctory-oficial-$($P.Nome).zip"
+                Log "Baixando o VIctory-NVIDIA pronto $($P.Nome) (código + victory.exe)..."
+                Invoke-WebRequest -Uri $P.ZipUrl -OutFile $zip -UseBasicParsing -TimeoutSec 900
+                if ($P.ZipHash -and (Get-FileHash $zip -Algorithm SHA256).Hash -ne $P.ZipHash.ToUpper()) { Falhar 'o pacote baixado não confere com o SHA-256 publicado.' }
+                $ext = Join-Path $tmp "VIctory-oficial-$($P.Nome)"
+                if (Test-Path $ext) { Remove-Item $ext -Recurse -Force }
+                Expand-Archive -Path $zip -DestinationPath $ext -Force
+                if ((Get-FileHash (Join-Path $ext 'target\release\victory.exe') -Algorithm SHA256).Hash -ne $P.ExeHash.ToUpper()) { Falhar 'o victory.exe do pacote não confere com o SHA-256 publicado.' }
+                Log 'SHA-256 do pacote e do victory.exe conferidos' 'ok'
+                New-Item -ItemType Directory -Force $dest | Out-Null
+                # por cima: o que é seu (victory-settings.txt, nvidia-sdk, amd-sdk, D3D12, jogar.*) não vem no zip e fica
+                Copy-Item -Path (Join-Path $ext '*') -Destination $dest -Recurse -Force
+                Remove-Item $ext -Recurse -Force -ErrorAction SilentlyContinue
+            }
+            [IO.File]::WriteAllText($marcaPronto, $P.Json)
+            if (Test-Path (Join-Path $dest 'build-exp.json')) { Remove-Item (Join-Path $dest 'build-exp.json') -Force }
+            Log "Versão do código: $($P.Nome) (victory.exe pronto, oficial)" 'ok'
+        } elseif ($C.Exp) {
             # a build experimental troca só o victory.exe da instalação oficial: código, arquivos e preload ficam
-            if (-not (Test-Path (Join-Path $dest '.git')) -or -not (Test-Path (Join-Path $dest 'target\release\victory.exe'))) {
+            if (-not ((Test-Path (Join-Path $dest '.git')) -or (Test-Path $marcaPronto)) -or -not (Test-Path (Join-Path $dest 'target\release\victory.exe'))) {
                 Falhar "instale a versão oficial primeiro (aba Instalação): a build experimental usa a mesma pasta, $dest."
             }
-            $cab = (git -C $dest rev-parse HEAD 2>$null) -join ''
+            $cab = if ($temGit) { (git -C $dest rev-parse HEAD 2>$null) -join '' } else { try { [string](Get-Content $marcaPronto -Raw | ConvertFrom-Json).commit } catch { '' } }
             if ($cab -and $C.Exp.BaseInteira -and $cab -ne $C.Exp.BaseInteira) {
                 Log "O código oficial nesta pasta ($($cab.Substring(0,7))) não é a base da build ($($C.Exp.Base)): os scripts podem não bater com o exe." 'warn'
             } else { Log "Código oficial na base da build ($($C.Exp.Base))" 'ok' }
@@ -1345,11 +1508,19 @@ $worker = {
                 Log 'Atualizando o VIctory-NVIDIA...'
                 Rodar 'git' "-C `"$dest`" pull --ff-only" | Out-Null
             }
+        } elseif (Test-Path $marcaPronto) {
+            # instalada pelo zip (sem git) e agora vai compilar: a pasta vira um repositório, sem perder o que é seu
+            Log 'Transformando a pasta (instalada pronta) num repositório git para compilar...'
+            Rodar 'git' "-C `"$dest`" init -q" | Out-Null
+            Rodar 'git' "-C `"$dest`" remote add origin https://github.com/trustno1-coder/VIctory-NVIDIA.git" | Out-Null
+            if ((Rodar 'git' "-C `"$dest`" fetch --progress origin main") -ne 0) { Falhar 'git fetch falhou.' }
+            if ((Rodar 'git' "-C `"$dest`" checkout -f -B main origin/main") -ne 0) { Falhar 'git checkout falhou.' }
+            Rodar 'git' "-C `"$dest`" branch --set-upstream-to=origin/main main" | Out-Null
         } else {
             Log "Baixando o VIctory-NVIDIA em $dest..."
             if ((Rodar 'git' "clone --progress https://github.com/trustno1-coder/VIctory-NVIDIA.git `"$dest`"") -ne 0) { Falhar 'git clone falhou.' }
         }
-        Log ("Versão do código: " + ((git -C $dest log -1 --format='%h %ad %s' --date=short) -join '')) 'ok'
+        if (-not $C.Pronto) { Log ("Versão do código: " + ((git -C $dest log -1 --format='%h %ad %s' --date=short) -join '')) 'ok' }
         Etapa 1 'ok'; $S.Progress += $C.Pesos[1]
 
         # 3. NVIDIA e AMD
@@ -1392,11 +1563,14 @@ $worker = {
         Etapa 2 'ok'; $S.Progress += $C.Pesos[2]
 
         # 4. compilação
-        $atual = 3; Etapa 3 'run'
+        $atual = 3
+        if (-not $C.Pronto) { Etapa 3 'run' }
         $exe = Join-Path $dest 'target\release\victory.exe'
         $marca = Join-Path $dest 'build-exp.json'
         $copiaOficial = Join-Path $dest 'target\release\victory-oficial.exe'
-        if ($C.Exp) {
+        if ($C.Pronto) {
+            # victory.exe pronto já foi posto na etapa 2
+        } elseif ($C.Exp) {
             $E = $C.Exp
             $tmp = Join-Path $env:TEMP 'Instalador-VIctory-exp'
             New-Item -ItemType Directory -Force $tmp | Out-Null
@@ -1421,6 +1595,7 @@ $worker = {
                 Remove-Item $marca -Force
                 Log 'Voltando à versão oficial: o victory.exe experimental será substituído pela compilação.' 'warn'
             }
+            if (Test-Path $marcaPronto) { Remove-Item $marcaPronto -Force; Log 'O victory.exe pronto será substituído pelo compilado no PC.' }
             Log 'Compilando o victory.exe (a primeira vez leva alguns minutos)...'
             $cod = Rodar 'cargo' 'build --release --locked -p victory' $dest
             if ($cod -ne 0 -or -not (Test-Path $exe)) { Falhar "a compilação falhou (código $cod). Veja o log acima." }
@@ -1440,7 +1615,7 @@ $worker = {
                 else { Log 'Não foi possível baixar o Direct3D 12 da Microsoft: no Windows 10 o jogo não abre sem ele.' 'warn' }
             } else { Log 'Esta versão do VIctory não tem o scripts\get-d3d12.ps1: atualize o código para rodar no Windows 10.' 'warn' }
         }
-        Etapa 3 'ok'; $S.Progress += $C.Pesos[3]
+        Etapa 3 $(if ($C.Pronto) { 'off' } else { 'ok' }); $S.Progress += $C.Pesos[3]
 
         # 5. shaders
         $atual = 4
@@ -1541,6 +1716,13 @@ function Iniciar-Instalacao($exp) {
         if ($r -ne 'Yes') { return }
     }
     $infoExp = $null
+    $infoPronto = $null
+    if (-not $exp -and $ui.ModoPronto.IsChecked) {
+        $o = $script:resOnline
+        if (-not $script:aplicou.Online) { $ui.Erro.Text = 'Ainda procurando o victory.exe pronto: espere a linha abaixo de "victory.exe" mostrar a versão.'; $ui.Erro.Visibility = 'Visible'; return }
+        if (-not ($o -and $o.Pronto)) { $ui.Erro.Text = 'Nenhum victory.exe pronto encontrado. Confira a internet ou escolha Compilar no PC.'; $ui.Erro.Visibility = 'Visible'; return }
+        $infoPronto = $o.Pronto
+    }
     if ($exp) {
         $b = $exp.Info
         $infoExp = @{
@@ -1551,7 +1733,7 @@ function Iniciar-Instalacao($exp) {
         $ui.AbaInst.IsChecked = $true
     }
     $S.Config = @{
-        Pasta = $p; Destino = $destino; Jogo = $j; Exp = $infoExp; Oficial = $oficial
+        Pasta = $p; Destino = $destino; Jogo = $j; Exp = $infoExp; Oficial = $oficial; Pronto = $infoPronto
         ExeJogo = $(if ($j) { Join-Path $j 'game_scarlett_master.exe' } else { '' })
         Fg = $fg; Dlss = (Valor-Opcao 'VICTORY_MENU_DLSS')
         Opcoes = (Texto-Opcoes (Join-Path $destino 'victory-settings.txt'))
@@ -1559,6 +1741,8 @@ function Iniciar-Instalacao($exp) {
     }
     $S.Done = $false; $S.Ok = $false; $S.Error = $null; $S.Progress = 0; $S.Running = $true
     for ($i = 0; $i -lt 6; $i++) { $S.Steps[$i] = ''; Mostrar-Etapa $i '' }
+    if ($infoPronto) { $S.Steps[0] = 'off'; $S.Steps[3] = 'off' } elseif ($infoExp) { $S.Steps[0] = 'off' }
+    for ($i = 0; $i -lt 6; $i++) { Mostrar-Etapa $i ([string]$S.Steps[$i]) }
     $ui.Log.Clear()
     foreach ($n in 'Pastas', 'BtnInstalar', 'BtnJogar', 'BtnAbrir', 'Opcoes', 'BtnSalvar', 'BtnPadrao', 'BtnAtuInst', 'ListaExp', 'BtnExpAtualizar', 'BtnExpVoltar') { $ui[$n].IsEnabled = $false }
     $ui.BtnInstalar.Content = 'Instalando...'
