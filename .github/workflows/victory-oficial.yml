@@ -1,0 +1,145 @@
+# victory.exe pronto da versão OFICIAL do VIctory-NVIDIA (AJCorrea): a cada 2 horas confere o main
+# do trustno1-coder/VIctory-NVIDIA; se houver um commit novo, compila num Windows do GitHub e publica
+# uma pré-release victory-oficial-<commit> com:
+#   VIctory-oficial-<commit>.zip  código-fonte daquele commit (GPL-3.0) + target\release\victory.exe
+#   victory.exe, build.json (commit, data, SHA-256), SHA256SUMS.txt
+# O instalador usa na opção "victory.exe: Pronto (baixar)". Nada muda no código: só a compilação.
+# As pré-releases não viram "latest" (o instalador e o irm continuam pegando só instalador-v*);
+# ficam as 6 mais novas.
+name: victory.exe pronto (oficial)
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: victory-oficial
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Commit novo no oficial?
+        id: info
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $linha = (git ls-remote https://github.com/trustno1-coder/VIctory-NVIDIA.git refs/heads/main) -join ''
+          $commit = ($linha -split '\s')[0]
+          if ($commit -notmatch '^[0-9a-f]{40}$') { throw "não consegui ler o main do oficial: '$linha'" }
+          $curto = $commit.Substring(0, 7)
+          $tag = "victory-oficial-$curto"
+          gh release view $tag -R $env:GITHUB_REPOSITORY *> $null
+          $existe = $LASTEXITCODE -eq 0
+          "commit=$commit" >> $env:GITHUB_OUTPUT
+          "curto=$curto" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "publicar=$(-not $existe)".ToLower() >> $env:GITHUB_OUTPUT
+          Write-Host "Oficial em $commit; $tag já publicada: $existe"
+          exit 0
+
+      - uses: actions/checkout@v4
+        if: steps.info.outputs.publicar == 'true'
+        with:
+          repository: trustno1-coder/VIctory-NVIDIA
+          ref: ${{ steps.info.outputs.commit }}
+          path: src
+
+      - name: Rust (versão do rust-toolchain.toml)
+        if: steps.info.outputs.publicar == 'true'
+        shell: pwsh
+        working-directory: src
+        run: |
+          rustup show active-toolchain
+          rustc --version; cargo --version
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.info.outputs.publicar == 'true'
+        with:
+          workspaces: src
+
+      - name: Compilar o victory.exe
+        if: steps.info.outputs.publicar == 'true'
+        shell: pwsh
+        working-directory: src
+        run: cargo build --release --locked -p victory
+
+      - name: Montar os arquivos
+        if: steps.info.outputs.publicar == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $commit = '${{ steps.info.outputs.commit }}'
+          $curto = '${{ steps.info.outputs.curto }}'
+          New-Item -ItemType Directory -Force dist, pacote | Out-Null
+          # código do commit (sem .git e target) + o exe em target\release, como numa compilação local
+          Get-ChildItem src -Force | Where-Object { $_.Name -notin '.git', 'target' } | Copy-Item -Destination pacote -Recurse -Force
+          New-Item -ItemType Directory -Force pacote/target/release | Out-Null
+          Copy-Item src/target/release/victory.exe pacote/target/release/
+          Copy-Item src/target/release/victory.exe dist/
+          $zip = "VIctory-oficial-$curto.zip"
+          Compress-Archive -Path pacote/* -DestinationPath "dist/$zip" -Force
+          $exeHash = (Get-FileHash dist/victory.exe -Algorithm SHA256).Hash
+          $zipHash = (Get-FileHash "dist/$zip" -Algorithm SHA256).Hash
+          $dataCommit = (git -C src log -1 --format=%cI) -join ''
+          $msg = (git -C src log -1 --format=%s) -join ''
+          $info = [ordered]@{
+            nome = $curto; commit = $commit; commit_data = $dataCommit; commit_msg = $msg
+            data = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            build = [int]$env:GITHUB_RUN_NUMBER; zip = $zip; zip_sha256 = $zipHash; exe_sha256 = $exeHash
+            exe_bytes = (Get-Item dist/victory.exe).Length
+          }
+          $info | ConvertTo-Json -Depth 4 | Set-Content dist/build.json -Encoding utf8
+          Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name
+          } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
+          @"
+          **victory.exe pronto** da versão oficial do VIctory-NVIDIA, compilado pelo GitHub Actions (AJCorrea).
+          O código é o do commit oficial, sem nenhuma mudança.
+
+          | | |
+          |---|---|
+          | Commit oficial | [trustno1-coder/VIctory-NVIDIA ``$curto``](https://github.com/trustno1-coder/VIctory-NVIDIA/commit/$commit) |
+          | Mensagem | $msg |
+          | victory.exe (SHA-256) | ``$exeHash`` |
+
+          O ``$zip`` traz o código-fonte deste commit (GPL-3.0) e o ``victory.exe`` em ``target\release``.
+          Os arquivos da NVIDIA e da AMD não vão no pacote (licenças próprias): o instalador baixa no seu PC.
+          Use pelo instalador, opção **victory.exe: Pronto (baixar)**. Sem assinatura digital.
+          "@ -replace '(?m)^ {10}', '' | Set-Content dist/notas.md -Encoding utf8
+          Get-Content dist/SHA256SUMS.txt
+
+      - name: Publicar a pré-release
+        if: steps.info.outputs.publicar == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.info.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: victory.exe oficial ${{ steps.info.outputs.curto }}
+          body_path: dist/notas.md
+          prerelease: true
+          make_latest: false
+          files: |
+            dist/VIctory-oficial-*.zip
+            dist/victory.exe
+            dist/build.json
+            dist/SHA256SUMS.txt
+
+      - name: Manter só as 6 mais novas
+        if: steps.info.outputs.publicar == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rels = gh release list -R $env:GITHUB_REPOSITORY --limit 100 --json tagName,createdAt | ConvertFrom-Json |
+            Where-Object tagName -like 'victory-oficial-*' | Sort-Object createdAt -Descending
+          $rels | Select-Object -Skip 6 | ForEach-Object {
+            Write-Host "Apagando $($_.tagName)"
+            gh release delete $_.tagName -R $env:GITHUB_REPOSITORY --yes --cleanup-tag
+          }
