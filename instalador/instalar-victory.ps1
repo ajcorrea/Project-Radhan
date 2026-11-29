@@ -646,6 +646,16 @@ $definicoes = @(
         @{ K = 'VICTORY_MOUSE_CAPTURE'; L = 'Prender o mouse'; On = '1'; Off = ''; D = '' }
         @{ K = 'VICTORY_IME_ENGLISH'; L = 'Teclado em inglês'; On = '1'; Off = ''; D = '' }
     ) }
+    @{ G = 'Memória de vídeo' }
+    @{ C = @(
+        @{ K = 'VICTORY_POOL_SMALL'; L = 'Texturas compactas'; On = '1'; Off = '0'; D = '0'
+           T = 'Texturas de até 64 KB ocupam só o que precisam (o launcher usa 64 KB cada). Numa 3060 Ti 8 GB: ~1 GB a menos de VRAM. Se o jogo fechar com erro da placa, desmarque.' }
+        @{ K = 'VICTORY_SLOT_EVICT_PERCENT'; L = 'Liberar mais cedo'; On = '75'; Off = ''; D = ''
+           X = @{ VICTORY_SLOT_EVICT_LOW_PERCENT = '60'; VICTORY_SLOT_EVICT_MB = '512' }
+           T = 'Começa a tirar texturas paradas da placa em 75% do orçamento (padrão 85%), até 60%, 512 MB por vez.' }
+        @{ K = 'VICTORY_POOL_STATS'; L = 'Estatísticas no log'; On = '1'; Off = ''; D = ''
+           T = 'Diagnóstico: grava no log como os blocos de textura estão ocupados. Custa um pouco de CPU.' }
+    ) }
 )
 $segP = $win.FindResource('SegP'); $caixaSt = $win.FindResource('Caixa'); $rotuloSt = $win.FindResource('Rotulo')
 $controles = [ordered]@{}   # chave -> @{ Tipo; Botoes (valor->radio) | Caixa, On, Off }
@@ -682,7 +692,7 @@ foreach ($d in $definicoes) {
             $cb.Content = $c.L; $cb.Style = $caixaSt; $cb.Margin = '0,2,16,2'
             if ($c.T) { $cb.ToolTip = $c.T }
             $w.Children.Add($cb) | Out-Null
-            $controles[$c.K] = @{ Tipo = 'caixa'; Caixa = $cb; On = $c.On; Off = $c.Off; D = $c.D }
+            $controles[$c.K] = @{ Tipo = 'caixa'; Caixa = $cb; On = $c.On; Off = $c.Off; D = $c.D; X = $c.X }
         }
         $ui.Opcoes.Children.Add($w) | Out-Null
     }
@@ -744,6 +754,11 @@ function Aplicar-Sugestao {
     Definir-Opcao 'VICTORY_MENU_FG_TYPE' $(if ($pc.Serie -ge 40) { 'dlss' } else { 'fsr' })
     if ($pc.Serie -lt 40) { Definir-Opcao 'VICTORY_AMBIENT' '1' }
     if ($pc.Serie -lt 20) { Definir-Opcao 'VICTORY_MENU_DLSS' 'off' }
+    # placas de até 8 GB: texturas pequenas compactas e liberar texturas mais cedo
+    if ($pc.VramGB -gt 0 -and $pc.VramGB -le 8) {
+        Definir-Opcao 'VICTORY_POOL_SMALL' '1'
+        Definir-Opcao 'VICTORY_SLOT_EVICT_PERCENT' '75'
+    }
     $script:regrasAtivas = $true
     Regras
 }
@@ -761,7 +776,13 @@ function Ler-Arquivo([string]$arq) {
 }
 function Texto-Opcoes([string]$arq) {
     $m = Ler-Arquivo $arq
-    foreach ($k in $controles.Keys) { $m[$k] = Valor-Opcao $k }
+    foreach ($k in $controles.Keys) {
+        $v = Valor-Opcao $k
+        $m[$k] = $v
+        # caixas que gravam mais de uma chave (ex.: as três do SLOT_EVICT)
+        $x = $controles[$k].X
+        if ($x) { foreach ($xk in $x.Keys) { $m[$xk] = $(if ($v -eq $controles[$k].On) { $x[$xk] } else { '' }) } }
+    }
     $t = "# Saved by the F1 menu; applied over the play settings at every start (an empty value: unset).`r`n"
     $t += "# Também editado pelo instalador AJCorrea (github.com/ajcorrea/Victory-NVIDIA).`r`n"
     foreach ($k in $m.Keys) { $t += "$k=$($m[$k])`r`n" }
@@ -812,6 +833,10 @@ $ui.Status.Text = 'Confira o perfil sugerido e clique em Instalar.'
 function Fmt-Bytes([double]$b) {
     if ($b -ge 1GB) { '{0:N1} GB' -f ($b / 1GB) } elseif ($b -ge 1MB) { '{0:N0} MB' -f ($b / 1MB) } elseif ($b -gt 0) { '{0:N0} KB' -f ($b / 1KB) } else { '0' }
 }
+# Três partes em paralelo, cada uma mostrada assim que fica pronta:
+#   rápida (local): git, victory.exe, arquivos NVIDIA/AMD, atalho  -> botões, selo, versão, opções
+#   online: commits novos no VIctory-NVIDIA e última release      -> aviso de versão nova
+#   cache (local, lenta): tamanhos das pastas e "warm --limit 0"   -> cartões de shaders/pipelines
 $varredura = {
     param($R, [int]$geracao, [string]$dest)
     $res = @{}
@@ -822,14 +847,7 @@ $varredura = {
         }
         , @($n, $b)
     }
-    # cache compartilhado (todas as instalações)
-    $base = Join-Path $env:LOCALAPPDATA 'victory\cache'
-    $sh = Tam (Join-Path $base 'shaders'); $res.ShN = $sh[0]; $res.ShB = $sh[1]
-    $res.DxB = (Tam (Join-Path $env:LOCALAPPDATA 'NVIDIA\DXCache'))[1]
-    $wd = Join-Path $base 'pipelines\warm-done.txt'
-    $res.PipesData = if (Test-Path $wd) { (Get-Item $wd).LastWriteTime } else { $null }
-
-    # a instalação desta pasta
+    # a instalação desta pasta (rápido)
     $res.Git = Test-Path (Join-Path $dest '.git')
     $exe = Join-Path $dest 'target\release\victory.exe'
     $res.Exe = Test-Path $exe
@@ -840,29 +858,7 @@ $varredura = {
         } else { $res.Commit = 'instalado' }
     }
     if ($res.Exe) { $i = Get-Item $exe; $res.ExeData = $i.LastWriteTime; $res.ExeB = $i.Length }
-    # versão nova no GitHub? (compara o commit local com o main do trustno1-coder)
-    $res.Atras = 0
-    if ($res.Git -and (Get-Command git -ErrorAction SilentlyContinue)) {
-        $local = (git -C $dest rev-parse HEAD 2>$null) -join ''
-        $cab = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/vnd.github+json' }
-        try {
-            $cmp = Invoke-RestMethod -Uri "https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/compare/$local...main?t=$([DateTime]::UtcNow.Ticks)" -Headers $cab -TimeoutSec 10
-            $res.Atras = [int]$cmp.ahead_by
-            if ($res.Atras -gt 0) {
-                $ult = $cmp.commits[-1].commit
-                $res.NovoData = ([datetime]$ult.committer.date).ToLocalTime()
-                $res.NovoMsg = ($ult.message -split "`n")[0]
-            }
-            $res.Verificou = $true
-        } catch {
-            # sem API (limite ou rede): pelo menos o commit mais novo
-            $remoto = ((git ls-remote https://github.com/trustno1-coder/VIctory-NVIDIA.git refs/heads/main 2>$null) -join '') -split '\s' | Select-Object -First 1
-            if ($remoto) { $res.Verificou = $true; if ($remoto -ne $local) { $res.Atras = -1 } }
-        }
-        try {
-            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/releases/latest' -Headers $cab -TimeoutSec 10
-            $res.Release = $rel.tag_name
-        } catch {}
+    if ($res.Git) {
         # código mais novo que o victory.exe (puxado, mas não compilado)?
         $ref = Join-Path $dest '.git\refs\heads\main'
         if (-not (Test-Path $ref)) { $ref = Join-Path $dest '.git\HEAD' }
@@ -875,6 +871,15 @@ $varredura = {
         $m = Select-String -Path $jp -Pattern "-Exe\s*=?\s*'((?:[^']|'')+)'" | Select-Object -First 1
         if ($m) { $res.JogoExe = $m.Matches[0].Groups[1].Value -replace "''", "'" }
     }
+    if ($R.Gen -ne $geracao) { return }
+    $R.Rapido = $res.Clone(); $R.RapidoPronto = $true
+
+    # cache compartilhado (todas as instalações): pode levar alguns segundos
+    $base = Join-Path $env:LOCALAPPDATA 'victory\cache'
+    $sh = Tam (Join-Path $base 'shaders'); $res.ShN = $sh[0]; $res.ShB = $sh[1]
+    $res.DxB = (Tam (Join-Path $env:LOCALAPPDATA 'NVIDIA\DXCache'))[1]
+    $wd = Join-Path $base 'pipelines\warm-done.txt'
+    $res.PipesData = if (Test-Path $wd) { (Get-Item $wd).LastWriteTime } else { $null }
     # Pipelines prontos PARA ESTE victory.exe: "warm --limit 0" calcula a impressão digital
     # dele (tradutor + driver + caminho do programa + placa) e só conta, sem criar nada.
     $res.Pipes = $null
@@ -898,104 +903,162 @@ $varredura = {
     }
     if ($R.Gen -eq $geracao) { $R.Res = $res; $R.Done = $true }
 }
-$R = [hashtable]::Synchronized(@{ Done = $false; Gen = 0 })
+# versão nova no GitHub? (compara o commit local com o main do trustno1-coder), em paralelo
+$varreduraOnline = {
+    param($R, [int]$geracao, [string]$dest)
+    $o = @{ Atras = 0; Verificou = $false }
+    if ((Test-Path (Join-Path $dest '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        $local = (git -C $dest rev-parse HEAD 2>$null) -join ''
+        $cab = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/vnd.github+json' }
+        try {
+            $cmp = Invoke-RestMethod -Uri "https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/compare/$local...main?t=$([DateTime]::UtcNow.Ticks)" -Headers $cab -TimeoutSec 10
+            $o.Atras = [int]$cmp.ahead_by
+            if ($o.Atras -gt 0) {
+                $ult = $cmp.commits[-1].commit
+                $o.NovoData = ([datetime]$ult.committer.date).ToLocalTime()
+                $o.NovoMsg = ($ult.message -split "`n")[0]
+            }
+            $o.Verificou = $true
+        } catch {
+            # sem API (limite ou rede): pelo menos o commit mais novo
+            $remoto = ((git ls-remote https://github.com/trustno1-coder/VIctory-NVIDIA.git refs/heads/main 2>$null) -join '') -split '\s' | Select-Object -First 1
+            if ($remoto) { $o.Verificou = $true; if ($remoto -ne $local) { $o.Atras = -1 } }
+        }
+        try {
+            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/releases/latest' -Headers $cab -TimeoutSec 10
+            $o.Release = $rel.tag_name
+        } catch {}
+    }
+    if ($R.Gen -eq $geracao) { $R.Online = $o; $R.OnlineDone = $true }
+}
+$R = [hashtable]::Synchronized(@{ Done = $false; RapidoPronto = $false; OnlineDone = $false; Gen = 0 })
 function Destino-Atual { Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA' }
+function Iniciar-Job($bloco, [object[]]$args2) {
+    $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
+    $j = [powershell]::Create(); $j.Runspace = $rs
+    [void]$j.AddScript($bloco.ToString())
+    foreach ($a in $args2) { [void]$j.AddArgument($a) }
+    [void]$j.BeginInvoke()
+}
+$script:aplicou = @{}
 function Varrer-Pasta {
     if ($S.Running) { return }
     try { Atualizar-DicaLogs } catch {}
     $p = $ui.TxtPasta.Text.Trim().Trim('"')
     if (-not $p -or -not [IO.Path]::IsPathRooted($p)) { return }
-    $R.Gen++; $R.Done = $false
+    $R.Gen++; $R.Done = $false; $R.RapidoPronto = $false; $R.OnlineDone = $false
+    $script:aplicou = @{}; $script:resLocal = $null; $script:resOnline = $null
     $ui.InstEstado.Text = 'procurando...'
     $ui.InstSelo.Background = Pincel '#2F3B4D'; $ui.InstEstado.Foreground = Pincel '#93A1B5'
-    $ui.CachePipes.Text = '…'
-    $rs2 = [runspacefactory]::CreateRunspace(); $rs2.Open()
-    $j = [powershell]::Create(); $j.Runspace = $rs2
-    [void]$j.AddScript($varredura.ToString()).AddArgument($R).AddArgument($R.Gen).AddArgument((Destino-Atual))
-    [void]$j.BeginInvoke()
+    $ui.CachePipes.Text = '…'; $ui.CacheShaders.Text = '…'; $ui.CacheDriver.Text = '…'
+    $ui.CacheShadersMb.Text = 'shaders traduzidos · lendo…'; $ui.CachePipesData.Text = 'pipelines prontos · lendo…'
+    Iniciar-Job $varredura @($R, $R.Gen, (Destino-Atual))
+    Iniciar-Job $varreduraOnline @($R, $R.Gen, (Destino-Atual))
+    $script:giro = 0
     $timerCache.Start()
 }
 function Selo([string]$texto, [string]$fundo, [string]$cor) {
     $ui.InstEstado.Text = $texto; $ui.InstSelo.Background = Pincel $fundo; $ui.InstEstado.Foreground = Pincel $cor
 }
-$timerCache = New-Object Windows.Threading.DispatcherTimer
-$timerCache.Interval = [TimeSpan]::FromMilliseconds(250)
-$timerCache.Add_Tick({
-    if (-not $R.Done) { return }
-    $timerCache.Stop()
-    $res = $R.Res
-    # instalação
-    # já instalado e com o atalho: libera Jogar e Abrir pasta sem precisar instalar de novo
-    if (-not $S.Running) {
-        $jc = Join-Path (Destino-Atual) 'jogar.cmd'
-        $pronto = $res.Exe -and (Test-Path -LiteralPath $jc) -and $res.JogoExe -and (Test-Path -LiteralPath $res.JogoExe)
-        $ui.BtnJogar.IsEnabled = [bool]$pronto
-        $ui.BtnAbrir.IsEnabled = Test-Path -LiteralPath (Destino-Atual)
-        if ($pronto) {
-            $em = Exp-Instalada
-            $ui.Status.Text = if ($em) { "Pronto para jogar (exp. $($em.nome))." } else { 'Pronto para jogar.' }
-            $ui.Status.Foreground = Pincel '#57C891'
-        }
-    }
-    if ($res.Git -and $res.Exe) {
-        Selo 'instalado' '#123524' '#57C891'
-        $ui.BtnInstalar.Content = 'Atualizar e compilar'
-    } elseif ($res.Git) {
-        Selo 'código baixado, falta compilar' '#3A2C10' '#F2A93B'
-        $ui.BtnInstalar.Content = 'Compilar e terminar'
-    } else {
-        Selo 'nova instalação' '#2F3B4D' '#C9D3E0'
-        $ui.BtnInstalar.Content = 'Instalar'
-    }
-    $ui.InstVersao.Text = if ($res.Commit) { $res.Commit } else { '—' }
-    $ui.InstVersaoSub.Text = if ($res.CommitData) { "versão do código · $($res.CommitData)" } else { 'versão do código' }
-    $ui.InstExe.Text = if ($res.Exe) { $res.ExeData.ToString('dd/MM HH:mm') } else { '—' }
-    $ui.InstExeSub.Text = if ($res.Exe) { "victory.exe · $(Fmt-Bytes $res.ExeB)" } else { 'victory.exe compilado' }
-    $expUso = Exp-Instalada
-    if ($expUso -and $res.Exe) { $ui.InstExeSub.Text = "victory.exe · exp. $($expUso.nome)"; $ui.InstExeSub.Foreground = Pincel '#F2A93B' }
-    else { $ui.InstExeSub.Foreground = Pincel '#93A1B5' }
-    $ui.InstArq.Text = if ($res.Git) { ('{0}  /  {1}' -f $(if ($res.Nvidia) { 'DLSS ✓' } else { 'DLSS —' }), $(if ($res.Amd) { 'FSR ✓' } else { 'FSR —' })) } else { '—' }
-    # aviso de versão nova / recompilar
-    if ($res.Git -and $res.Atras -ne 0) {
-        $ui.AvisoTxt.Text = if ($res.Atras -gt 0) {
-            '{0} {1} commits novos no VIctory-NVIDIA (o mais novo de {2}). Clique em Atualizar e compilar.' -f [char]0x2191, $res.Atras, $res.NovoData.ToString('dd/MM HH:mm')
+# aviso de versão nova / recompilar: junta a parte local (Recompilar) com a online (commits novos)
+function Mostrar-Aviso {
+    $res = $script:resLocal; $o = $script:resOnline
+    if (-not $res) { return }
+    if ($res.Git -and $o -and $o.Atras -ne 0) {
+        $ui.AvisoTxt.Text = if ($o.Atras -gt 0) {
+            '{0} {1} commits novos no VIctory-NVIDIA (o mais novo de {2}). Clique em Atualizar e compilar.' -f [char]0x2191, $o.Atras, $o.NovoData.ToString('dd/MM HH:mm')
         } else { '{0} Há uma versão nova no VIctory-NVIDIA. Clique em Atualizar e compilar.' -f [char]0x2191 }
-        $ui.AvisoNovo.ToolTip = if ($res.NovoMsg) { "Último commit: $($res.NovoMsg)" } else { $null }
+        $ui.AvisoNovo.ToolTip = if ($o.NovoMsg) { "Último commit: $($o.NovoMsg)" } else { $null }
         $ui.AvisoNovo.Visibility = 'Visible'
     } elseif ($res.Recompilar) {
         $ui.AvisoTxt.Text = '{0} O código foi atualizado depois da última compilação. Clique em Atualizar e compilar.' -f [char]0x2191
         $ui.AvisoNovo.ToolTip = $null
         $ui.AvisoNovo.Visibility = 'Visible'
-    } else { $ui.AvisoNovo.Visibility = 'Collapsed' }
+    } elseif ($o) { $ui.AvisoNovo.Visibility = 'Collapsed' }
     if ($res.Git) {
-        $sub = if (-not $res.Verificou) { 'versão do código · sem conferir' } elseif ($res.Atras -eq 0) { 'versão do código · atual' } else { 'versão do código · desatualizada' }
+        $sub = if (-not $o) { 'versão do código · conferindo online' + @('.', '..', '...')[$script:giro % 3] }
+               elseif (-not $o.Verificou) { 'versão do código · sem conferir' }
+               elseif ($o.Atras -eq 0) { 'versão do código · atual' } else { 'versão do código · desatualizada' }
         $ui.InstVersaoSub.Text = $sub
-        $ui.InstVersao.ToolTip = (@($(if ($res.CommitData) { "Commit de $($res.CommitData)" }), $(if ($res.Release) { "Última release publicada: $($res.Release)" })) | Where-Object { $_ }) -join "`n"
+        $ui.InstVersao.ToolTip = (@($(if ($res.CommitData) { "Commit de $($res.CommitData)" }), $(if ($o -and $o.Release) { "Última release publicada: $($o.Release)" })) | Where-Object { $_ }) -join "`n"
     }
-    if ($res.JogoExe -and -not $ui.TxtJogo.Text.Trim()) { $ui.TxtJogo.Text = Split-Path $res.JogoExe }
-    if ($script:pastaOpcoes -ne (Destino-Atual)) { Carregar-Opcoes (Destino-Atual) }
-    # cache
-    $ui.CacheShaders.Text = '{0:N0}' -f $res.ShN
-    $ui.CacheShadersMb.Text = "shaders traduzidos · $(Fmt-Bytes $res.ShB)"
-    $ui.CacheDriver.Text = Fmt-Bytes $res.DxB
-    if ($null -ne $res.Pipes) {
-        $ui.CachePipes.Text = ('{0:N0}' -f $res.Pipes) + $(if ($res.Conhecidos) { (' / {0:N0}' -f $res.Conhecidos) } else { '' })
-        if ($res.Conhecidos -and $res.Faltam -eq 0) {
-            $ui.CachePipesData.Text = 'pipelines prontos · completo'; $ui.CachePipes.Foreground = Pincel '#57C891'
-            $ui.Preload.Content = 'Preparar shaders (já está completo)'
-        } elseif ($res.Pipes -gt 0) {
-            $ui.CachePipesData.Text = ('pipelines prontos · faltam {0:N0}' -f $res.Faltam); $ui.CachePipes.Foreground = Pincel '#F2A93B'
-            $ui.Preload.Content = 'Preparar shaders (completa o que falta)'
+}
+$timerCache = New-Object Windows.Threading.DispatcherTimer
+$timerCache.Interval = [TimeSpan]::FromMilliseconds(250)
+$timerCache.Add_Tick({
+    $script:giro++
+    # 1) parte rápida: botões, selo, versão local, opções do jogo
+    if ($R.RapidoPronto -and -not $script:aplicou.Rapido) {
+        $script:aplicou.Rapido = $true
+        $res = $R.Rapido; $script:resLocal = $res
+        # já instalado e com o atalho: libera Jogar e Abrir pasta sem precisar instalar de novo
+        if (-not $S.Running) {
+            $jc = Join-Path (Destino-Atual) 'jogar.cmd'
+            $pronto = $res.Exe -and (Test-Path -LiteralPath $jc) -and $res.JogoExe -and (Test-Path -LiteralPath $res.JogoExe)
+            $ui.BtnJogar.IsEnabled = [bool]$pronto
+            $ui.BtnAbrir.IsEnabled = Test-Path -LiteralPath (Destino-Atual)
+            if ($pronto) {
+                $em = Exp-Instalada
+                $ui.Status.Text = if ($em) { "Pronto para jogar (exp. $($em.nome))." } else { 'Pronto para jogar.' }
+                $ui.Status.Foreground = Pincel '#57C891'
+            }
+        }
+        if ($res.Git -and $res.Exe) {
+            Selo 'instalado' '#123524' '#57C891'
+            $ui.BtnInstalar.Content = 'Atualizar e compilar'
+        } elseif ($res.Git) {
+            Selo 'código baixado, falta compilar' '#3A2C10' '#F2A93B'
+            $ui.BtnInstalar.Content = 'Compilar e terminar'
         } else {
-            $ui.CachePipesData.Text = 'pipelines prontos · sem preload'; $ui.CachePipes.Foreground = Pincel '#F2A93B'
+            Selo 'nova instalação' '#2F3B4D' '#C9D3E0'
+            $ui.BtnInstalar.Content = 'Instalar'
+        }
+        $ui.InstVersao.Text = if ($res.Commit) { $res.Commit } else { '—' }
+        $ui.InstVersaoSub.Text = if ($res.CommitData) { "versão do código · $($res.CommitData)" } else { 'versão do código' }
+        $ui.InstExe.Text = if ($res.Exe) { $res.ExeData.ToString('dd/MM HH:mm') } else { '—' }
+        $ui.InstExeSub.Text = if ($res.Exe) { "victory.exe · $(Fmt-Bytes $res.ExeB)" } else { 'victory.exe compilado' }
+        $expUso = Exp-Instalada
+        if ($expUso -and $res.Exe) { $ui.InstExeSub.Text = "victory.exe · exp. $($expUso.nome)"; $ui.InstExeSub.Foreground = Pincel '#F2A93B' }
+        else { $ui.InstExeSub.Foreground = Pincel '#93A1B5' }
+        $ui.InstArq.Text = if ($res.Git) { ('{0}  /  {1}' -f $(if ($res.Nvidia) { 'DLSS ✓' } else { 'DLSS —' }), $(if ($res.Amd) { 'FSR ✓' } else { 'FSR —' })) } else { '—' }
+        if ($res.JogoExe -and -not $ui.TxtJogo.Text.Trim()) { $ui.TxtJogo.Text = Split-Path $res.JogoExe }
+        if ($script:pastaOpcoes -ne (Destino-Atual)) { Carregar-Opcoes (Destino-Atual) }
+        if (-not $res.Git) { $script:aplicou.Online = $true }
+    }
+    # 2) online: commits novos (o indicador gira enquanto confere)
+    if ($script:aplicou.Rapido -and -not $script:aplicou.Online) {
+        if ($R.OnlineDone) { $script:aplicou.Online = $true; $script:resOnline = $R.Online }
+        Mostrar-Aviso
+    }
+    # 3) cache e pipelines
+    if ($R.Done -and -not $script:aplicou.Cache) {
+        $script:aplicou.Cache = $true
+        $res = $R.Res
+        $ui.CacheShaders.Text = '{0:N0}' -f $res.ShN
+        $ui.CacheShadersMb.Text = "shaders traduzidos · $(Fmt-Bytes $res.ShB)"
+        $ui.CacheDriver.Text = Fmt-Bytes $res.DxB
+        if ($null -ne $res.Pipes) {
+            $ui.CachePipes.Text = ('{0:N0}' -f $res.Pipes) + $(if ($res.Conhecidos) { (' / {0:N0}' -f $res.Conhecidos) } else { '' })
+            if ($res.Conhecidos -and $res.Faltam -eq 0) {
+                $ui.CachePipesData.Text = 'pipelines prontos · completo'; $ui.CachePipes.Foreground = Pincel '#57C891'
+                $ui.Preload.Content = 'Preparar shaders (já está completo)'
+            } elseif ($res.Pipes -gt 0) {
+                $ui.CachePipesData.Text = ('pipelines prontos · faltam {0:N0}' -f $res.Faltam); $ui.CachePipes.Foreground = Pincel '#F2A93B'
+                $ui.Preload.Content = 'Preparar shaders (completa o que falta)'
+            } else {
+                $ui.CachePipesData.Text = 'pipelines prontos · sem preload'; $ui.CachePipes.Foreground = Pincel '#F2A93B'
+                $ui.Preload.Content = 'Preparar shaders (evita travadas)'
+            }
+            $ui.PipesBox.ToolTip = ('Prontos para este victory.exe, na {0}. O driver guarda por caminho do programa: outra pasta refaz tudo.' -f $res.Placa)
+        } else {
+            $ui.CachePipes.Text = '—'; $ui.CachePipes.Foreground = Pincel '#E9EEF5'
+            $ui.CachePipesData.Text = if ($res.Exe) { 'pipelines: sem resposta' } else { 'pipelines prontos (após compilar)' }
             $ui.Preload.Content = 'Preparar shaders (evita travadas)'
         }
-        $ui.PipesBox.ToolTip = ('Prontos para este victory.exe, na {0}. O driver guarda por caminho do programa: outra pasta refaz tudo.' -f $res.Placa)
-    } else {
-        $ui.CachePipes.Text = '—'; $ui.CachePipes.Foreground = Pincel '#E9EEF5'
-        $ui.CachePipesData.Text = if ($res.Exe) { 'pipelines: sem resposta' } else { 'pipelines prontos (após compilar)' }
-        $ui.Preload.Content = 'Preparar shaders (evita travadas)'
+    } elseif (-not $script:aplicou.Cache) {
+        $ui.CachePipesData.Text = 'pipelines prontos · lendo' + @('.', '..', '...')[$script:giro % 3]
     }
+    if ($script:aplicou.Rapido -and $script:aplicou.Online -and $script:aplicou.Cache) { $timerCache.Stop() }
 })
 # ---------------------------------------------------------------------------- detecção do jogo (em segundo plano)
 # Com o campo vazio: procura game_scarlett_master.exe nos discos (até 3 níveis de pasta).
