@@ -1,7 +1,7 @@
 {
-  "commit": "d3d6c221dfb29a142f9470d0b047c2fbf5a7c0f9",
-  "base": "63b902fe1720a5188ee79d94a88c8de0470f6349",
-  "prs": [850, 856, 881, 891, 884],
-  "testada": "RTX 3060 Ti 8 GB: cerca de 3x menos travadas acima de 100 ms; FPS médio praticamente igual",
-  "observacao": "Fora desta build: #890 (dobrou o tempo de quadro numa placa de 8 GB de desktop) e #849 (deixou o jogo ~9x mais lento)."
+  "commit": "dcdc5e9c7a3989041fb1c707a959afb2aff46c68",
+  "base": "d4b5d51702db615bd0aec74a35b042f60ba4cf62",
+  "prs": [1487, 128, 856, 1763, 1677, 1658, 1561, 1675, 1673, 1553, 994],
+  "testada": "Ainda em teste na RTX 3060 Ti 8 GB (foco: VRAM passando do limite em sessões longas e CPU)",
+  "observacao": "Não muda o tradutor de shaders: usa o mesmo preload da build oficial d4b5d51. Fora desta build: #891 e #884 (conflitam com o main atual)."
 }
