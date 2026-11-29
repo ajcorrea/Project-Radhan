@@ -14,7 +14,8 @@
 param(
     [string]$Pasta = 'C:\Victory',
     [string]$Jogo = '',
-    [switch]$ViaWeb    # aberto pelo web.ps1 (irm | iex)
+    [switch]$ViaWeb,   # aberto pelo web.ps1 (irm | iex)
+    [switch]$SimularWin10   # teste: mostra a tela como num Windows 10 sem winget (a instalação real não muda)
 )
 
 # Pasta do programa: a do .ps1, ou a do .exe gerado pelo ps2exe (lá $PSScriptRoot fica vazio)
@@ -25,6 +26,7 @@ if ([Threading.Thread]::CurrentThread.ApartmentState -ne 'STA' -and $PSCommandPa
     $a = @('-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Pasta', "`"$Pasta`"")
     if ($Jogo) { $a += @('-Jogo', "`"$Jogo`"") }
     if ($ViaWeb) { $a += '-ViaWeb' }
+    if ($SimularWin10) { $a += '-SimularWin10' }
     Start-Process powershell.exe -ArgumentList $a
     exit
 }
@@ -59,6 +61,9 @@ function Detectar-PC {
     $so = Get-CimInstance Win32_OperatingSystem
     $r.Build = [int]$so.BuildNumber
     $r.Windows = ($so.Caption -replace 'Microsoft ', '') + " ($($so.BuildNumber))"
+    $r.BuildReal = $r.Build
+    $r.Winget = [bool](Get-Command winget -ErrorAction SilentlyContinue)
+    if ($SimularWin10) { $r.Build = 19045; $r.Windows = 'Windows 10 Pro (19045) · simulado'; $r.Winget = $false }
     $pentes = (Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue | Measure-Object Capacity -Sum).Sum
     if (-not $pentes) { $pentes = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory }
     $r.RamGB = [math]::Round($pentes / 1GB)
@@ -356,7 +361,7 @@ function Detectar-PC {
                 <TextBlock Text="Seu PC" Style="{StaticResource Titulo}"/>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                  <Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/></Grid.RowDefinitions>
+                  <Grid.RowDefinitions><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/><RowDefinition Height="22"/></Grid.RowDefinitions>
                   <TextBlock Grid.Row="0" Text="Placa" Style="{StaticResource Rotulo}"/>
                   <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal">
                     <TextBlock x:Name="PcGpu" Style="{StaticResource Valor}" FontWeight="SemiBold"/>
@@ -370,6 +375,13 @@ function Detectar-PC {
                   <TextBlock Grid.Row="2" Grid.Column="1" x:Name="PcRam" Style="{StaticResource Valor}"/>
                   <TextBlock Grid.Row="3" Text="Windows" Style="{StaticResource Rotulo}"/>
                   <TextBlock Grid.Row="3" Grid.Column="1" x:Name="PcWin" Style="{StaticResource Valor}"/>
+                  <TextBlock Grid.Row="4" Text="DirectX" Style="{StaticResource Rotulo}"/>
+                  <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal">
+                    <TextBlock x:Name="PcDx" Style="{StaticResource Valor}"/>
+                    <Border x:Name="PcWg" CornerRadius="4" Background="#123524" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                      <TextBlock x:Name="PcWgTxt" Foreground="#57C891" FontSize="11"/>
+                    </Border>
+                  </StackPanel>
                 </Grid>
                 <Rectangle Height="1" Fill="{StaticResource Linha}" Margin="0,14,0,14"/>
                 <TextBlock Text="Pastas" Style="{StaticResource Titulo}"/>
@@ -538,7 +550,7 @@ try {
     }
 } catch {}
 $ui = @{}
-foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', 'PcRam', 'PcWin', 'Pastas',
+foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', 'PcRam', 'PcWin', 'PcDx', 'PcWg', 'PcWgTxt', 'Pastas',
     'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
     'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar',
     'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois', 'BtnSalvarLog',
@@ -603,10 +615,34 @@ $ui.PcCpu.Text = $pc.Cpu
 $ui.PcRam.Text = "$($pc.RamGB) GB" + $(if ($pc.RamGB -lt 32) { '  (o projeto pede 32 GB)' } else { '' })
 if ($pc.RamGB -lt 32) { $ui.PcRam.Foreground = Pincel '#F2A93B' }
 $ui.PcWin.Text = $pc.Windows
+$ui.PcWin.ToolTip = $pc.Windows
 if ($pc.Build -lt 22000) {
-    $ui.PcWin.Text = $pc.Windows + '  (baixa o Direct3D 12 da Microsoft)'
     $ui.PcWin.Foreground = Pincel '#F2A93B'
-    $ui.PcWin.ToolTip = 'O Direct3D 12 do Windows 10 para no Shader Model 6.5; o VIctory precisa do 6.6. O instalador baixa o runtime da Microsoft (Agility SDK).'
+    $ui.PcWin.ToolTip = 'Windows 10: o instalador baixa o Direct3D 12 da Microsoft (veja a linha DirectX).'
+}
+# DirectX: no Windows 11 o do sistema serve; no Windows 10 vale o Agility SDK ao lado do victory.exe
+function Mostrar-DX($agility, [bool]$compilado) {
+    if ($pc.Build -ge 22000) {
+        $ui.PcDx.Text = '12 · Shader Model 6.6+'; $ui.PcDx.Foreground = Pincel '#57C891'
+        $ui.PcDx.ToolTip = 'O Direct3D 12 do Windows 11 já tem o Shader Model 6.6 que o VIctory precisa.'
+    } elseif ($agility) {
+        $ui.PcDx.Text = "12 · Agility SDK $agility"; $ui.PcDx.Foreground = Pincel '#57C891'
+        $ui.PcDx.ToolTip = 'Usando o Direct3D 12 da Microsoft na pasta do victory.exe (target\release\D3D12): Shader Model 6.6 liberado.'
+    } elseif ($compilado) {
+        $ui.PcDx.Text = '12 · SM 6.5 · falta o Agility SDK'; $ui.PcDx.Foreground = Pincel '#E5484D'
+        $ui.PcDx.ToolTip = 'O victory.exe está compilado mas sem o Direct3D 12 da Microsoft ao lado: no Windows 10 o jogo não abre. Clique em Atualizar e compilar para baixar.'
+    } else {
+        $ui.PcDx.Text = '12 · SM 6.5 · será atualizado'; $ui.PcDx.Foreground = Pincel '#F2A93B'
+        $ui.PcDx.ToolTip = 'O DirectX 12 do Windows 10 vai até o Shader Model 6.5 e o VIctory precisa do 6.6. A instalação baixa o Direct3D 12 da Microsoft (Agility SDK, ~22 MB) e coloca ao lado do victory.exe, sem mexer no Windows.'
+    }
+}
+Mostrar-DX $null $false
+if ($pc.Winget) {
+    $ui.PcWgTxt.Text = 'winget ✓'
+    $ui.PcWg.ToolTip = 'Git, Rust e o compilador C++ são instalados pelo winget.'
+} else {
+    $ui.PcWgTxt.Text = 'sem winget'; $ui.PcWg.Background = Pincel '#3A2C10'; $ui.PcWgTxt.Foreground = Pincel '#F2A93B'
+    $ui.PcWg.ToolTip = 'Comum no Windows 10. O que faltar (Git, Rust, compilador C++) é baixado do site oficial de cada um, com a assinatura digital conferida.'
 }
 $ui.PcGpu.ToolTip = $pc.Gpu; $ui.PcCpu.ToolTip = $pc.Cpu
 
@@ -866,6 +902,11 @@ $varredura = {
     }
     $res.Nvidia = Test-Path (Join-Path $dest 'nvidia-sdk\Streamline\bin\x64\sl.interposer.dll')
     $res.Amd = Test-Path (Join-Path $dest 'amd-sdk\FidelityFX\bin\amd_fidelityfx_framegeneration_dx12.dll')
+    $agil = Join-Path $dest 'target\release\D3D12\D3D12Core.dll'
+    if (Test-Path $agil) {
+        $fv = (Get-Item $agil).VersionInfo.FileVersion
+        $res.Agility = if ($fv -match '^(\d+)\.(\d+)') { "$($Matches[1]).$($Matches[2])" } else { 'instalado' }
+    }
     $jp = Join-Path $dest 'jogar.ps1'
     if (Test-Path $jp) {
         $m = Select-String -Path $jp -Pattern "-Exe\s*=?\s*'((?:[^']|'')+)'" | Select-Object -First 1
@@ -1022,6 +1063,7 @@ $timerCache.Add_Tick({
         else { $ui.InstExeSub.Foreground = Pincel '#93A1B5' }
         $ui.InstArq.Text = if ($res.Git) { ('{0}  /  {1}' -f $(if ($res.Nvidia) { 'DLSS ✓' } else { 'DLSS —' }), $(if ($res.Amd) { 'FSR ✓' } else { 'FSR —' })) } else { '—' }
         if ($res.JogoExe -and -not $ui.TxtJogo.Text.Trim()) { $ui.TxtJogo.Text = Split-Path $res.JogoExe }
+        Mostrar-DX $res.Agility ([bool]$res.Exe)
         if ($script:pastaOpcoes -ne (Destino-Atual)) { Carregar-Opcoes (Destino-Atual) }
         if (-not $res.Git) { $script:aplicou.Online = $true }
     }
@@ -1214,13 +1256,54 @@ $worker = {
         $r = & $vsw -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null
         if ($r) { return ($r | Select-Object -First 1) } else { return $null }
     }
-    function Winget([string]$id, [string]$nome, [string]$extra = '') {
-        if (-not (Tem 'winget')) { Falhar "winget não encontrado: instale o 'App Installer' pela Microsoft Store, ou instale $nome manualmente." }
-        Log "Instalando $nome pelo winget (o Windows pode pedir confirmação)..."
-        $c = Rodar 'winget' "install --id $id -e --source winget --accept-package-agreements --accept-source-agreements $extra"
-        if ($c -ne 0 -and $c -ne -1978335189) { Falhar "o winget não conseguiu instalar $nome (código $c)." }
+    # Ferramenta que falta: pelo winget; sem winget (comum no Windows 10) ou se ele falhar,
+    # baixa do site oficial, confere a assinatura digital e instala sem janelas.
+    function Instalar-Ferramenta([string]$nome, [string]$id, [string]$extra, [scriptblock]$url, [string]$arqNome, [string]$silencioso, [string]$urlSha = '') {
+        if ((Tem 'winget') -and -not $C.SemWinget) {
+            Log "Instalando $nome pelo winget (o Windows pode pedir confirmação)..."
+            $c = Rodar 'winget' "install --id $id -e --source winget --accept-package-agreements --accept-source-agreements $extra"
+            if ($c -eq 0 -or $c -eq -1978335189) { Atualizar-Path; return }
+            Log "O winget não conseguiu instalar $nome (código $c): baixando do site oficial..." 'warn'
+        } else {
+            Log "winget não encontrado (comum no Windows 10): baixando $nome do site oficial..."
+        }
+        $pasta = Join-Path $env:TEMP 'victory-ferramentas'
+        New-Item -ItemType Directory -Force $pasta | Out-Null
+        $arq = Join-Path $pasta $arqNome
+        try {
+            $u = & $url
+            Log "  $u"
+            Invoke-WebRequest -Uri $u -OutFile $arq -UseBasicParsing -TimeoutSec 600 -Headers @{ 'User-Agent' = 'AJCorrea-Instalador' }
+        } catch { Falhar "não foi possível baixar $nome ($($_.Exception.Message)). Instale manualmente e abra o instalador de novo." }
+        Log ("  {0} ({1:N1} MB)" -f $arqNome, ((Get-Item $arq).Length / 1MB))
+        if ($urlSha) {
+            # sem assinatura digital (o rustup-init.exe não é assinado): confere o SHA-256 publicado pelo próprio site
+            $esperado = ''
+            try {
+                $w = (Invoke-WebRequest -Uri $urlSha -UseBasicParsing -TimeoutSec 30).Content
+                if ($w -is [byte[]]) { $w = [Text.Encoding]::ASCII.GetString($w) }
+                $esperado = ($w.Trim() -split '\s+')[0].ToUpper()
+            } catch {}
+            $tem = (Get-FileHash $arq -Algorithm SHA256).Hash
+            if (-not $esperado -or $tem -ne $esperado) { Falhar "$nome baixado não confere com o SHA-256 oficial: instalação cancelada." }
+            Log "  SHA-256 confere com o publicado ($($tem.Substring(0, 12))…)" 'ok'
+        } else {
+            $sig = Get-AuthenticodeSignature -FilePath $arq
+            if ($sig.Status -ne 'Valid') { Falhar "$nome baixado sem assinatura digital válida ($($sig.Status)): instalação cancelada." }
+            Log ("  assinado por: {0}" -f ($sig.SignerCertificate.Subject -replace '^CN="?([^,"]+)"?.*', '$1')) 'ok'
+        }
+        Log "Instalando $nome (sem janelas, pode demorar)..."
+        $c = Rodar $arq $silencioso $pasta
+        if ($c -ne 0 -and $c -ne 3010) { Falhar "o instalador de $nome terminou com o código $c." }
+        if ($c -eq 3010) { Log "$nome pede reiniciar o PC no fim (pode continuar agora)." 'warn' }
         Atualizar-Path
     }
+    $urlGit = {
+        $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/git-for-windows/git/releases/latest' -Headers @{ 'User-Agent' = 'AJCorrea-Instalador' } -TimeoutSec 30
+        ($rel.assets | Where-Object { $_.name -match '^Git-[\d.]+-64-bit\.exe$' } | Select-Object -First 1).browser_download_url
+    }
+    $urlRust = { 'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe' }
+    $urlVs = { 'https://aka.ms/vs/17/release/vs_BuildTools.exe' }
 
     $atual = -1
     try {
@@ -1232,12 +1315,12 @@ $worker = {
         $atual = 0; Etapa 0 'run'
         if ($C.Exp) { Log 'Build experimental: o victory.exe já vem compilado (sem Git, Rust ou Visual Studio)' 'ok' }
         else {
-        if (Tem 'git') { Log "Git: $((git --version) -join ' ')" 'ok' } else { Winget 'Git.Git' 'Git'; if (-not (Tem 'git')) { Falhar 'Git instalado, mas não encontrado. Abra o instalador de novo.' } }
-        if (Tem 'rustup') { Log "Rust: $((rustup --version 2>$null) | Select-Object -First 1)" 'ok' } else { Winget 'Rustlang.Rustup' 'Rust (rustup)'; if (-not (Tem 'rustup')) { Falhar 'Rust instalado, mas não encontrado. Abra o instalador de novo.' } }
+        if (Tem 'git') { Log "Git: $((git --version) -join ' ')" 'ok' } else { Instalar-Ferramenta 'Git' 'Git.Git' '' $urlGit 'git-instalador.exe' '/VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES'; if (-not (Tem 'git')) { Falhar 'Git instalado, mas não encontrado. Abra o instalador de novo.' } }
+        if (Tem 'rustup') { Log "Rust: $((rustup --version 2>$null) | Select-Object -First 1)" 'ok' } else { Instalar-Ferramenta 'Rust (rustup)' 'Rustlang.Rustup' '' $urlRust 'rustup-init.exe' '-y --profile minimal --default-toolchain stable' 'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe.sha256'; if (-not (Tem 'rustup')) { Falhar 'Rust instalado, mas não encontrado. Abra o instalador de novo.' } }
         $m = Msvc
         if ($m) { Log "MSVC (C++): $m" 'ok' } else {
             Log 'Visual Studio Build Tools com C++ (cerca de 5 GB, demora)...'
-            Winget 'Microsoft.VisualStudio.2022.BuildTools' 'VS Build Tools 2022' '--override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"'
+            Instalar-Ferramenta 'VS Build Tools 2022' 'Microsoft.VisualStudio.2022.BuildTools' '--override "--quiet --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"' $urlVs 'vs_BuildTools.exe' '--quiet --wait --norestart --nocache --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended'
             if (-not (Msvc)) { Falhar 'O compilador C++ não foi encontrado depois da instalação. Reinicie o PC e rode de novo.' }
             Log 'MSVC instalado' 'ok'
         }
@@ -1472,7 +1555,7 @@ function Iniciar-Instalacao($exp) {
         ExeJogo = $(if ($j) { Join-Path $j 'game_scarlett_master.exe' } else { '' })
         Fg = $fg; Dlss = (Valor-Opcao 'VICTORY_MENU_DLSS')
         Opcoes = (Texto-Opcoes (Join-Path $destino 'victory-settings.txt'))
-        Preload = [bool]$ui.Preload.IsChecked; Serie = $pc.Serie; Build = $pc.Build; Pesos = $pesos
+        Preload = [bool]$ui.Preload.IsChecked; Serie = $pc.Serie; Build = $pc.BuildReal; Pesos = $pesos; SemWinget = (-not $pc.Winget)
     }
     $S.Done = $false; $S.Ok = $false; $S.Error = $null; $S.Progress = 0; $S.Running = $true
     for ($i = 0; $i -lt 6; $i++) { $S.Steps[$i] = ''; Mostrar-Etapa $i '' }
