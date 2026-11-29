@@ -2024,6 +2024,15 @@ pub(crate) fn room_for_first_upload(memory: Option<[u64; 4]>, reserve: u64) -> b
     let counted = memory.map_or(0, |[_, used, ..]| {
         used.saturating_sub(free_blocks) + crate::shadow::card_room_kept() + targets_room_kept()
     });
+    // The pools' largest single free piece, asked only where the decision
+    // needs it (the card past its budget): there, an admission is good only
+    // for a placement within one piece, or it makes a fresh heap (issue
+    // #1496).
+    let largest_free = if memory.is_some_and(|[budget, used, ..]| used >= budget) {
+        crate::pool::texture_range_largest()
+    } else {
+        0
+    };
     let why = first_upload_decision(
         memory,
         reserve,
@@ -2033,6 +2042,7 @@ pub(crate) fn room_for_first_upload(memory: Option<[u64; 4]>, reserve: u64) -> b
         filled,
         counted,
         free_blocks,
+        largest_free,
     );
     FIRST_UPLOAD_REASONS[why as usize].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     why == FirstUpload::Allow
@@ -2065,6 +2075,7 @@ pub(crate) static FIRST_UPLOAD_REASONS: [std::sync::atomic::AtomicU64; 6] =
 /// The decision [`room_for_first_upload`] makes, with every input passed in
 /// so it can be replayed against a log line in a test.
 #[cfg(any(windows, test))]
+#[allow(clippy::too_many_arguments)] // the replay's own arguments
 fn first_upload_decision(
     memory: Option<[u64; 4]>,
     reserve: u64,
@@ -2074,6 +2085,7 @@ fn first_upload_decision(
     filled: u64,
     _counted: u64,
     free_blocks: u64,
+    largest_free: u64,
 ) -> FirstUpload {
     if room_ok {
         return FirstUpload::Allow;
@@ -2110,6 +2122,19 @@ fn first_upload_decision(
     // charged twice.
     let new_card_bytes = reserve.saturating_sub(free_blocks);
     if new_card_bytes > 0 && used.saturating_add(new_card_bytes) >= budget {
+        return FirstUpload::WholeCard;
+    }
+    // A card already past its budget takes no first uploads on trust. The
+    // free blocks are a rough sum — fragmented over the blocks' ranges, and
+    // pieces resting in quarantine are counted free of it — so a placement
+    // can still make a fresh heap. Past the budget that grew the card 2.3 GB
+    // past a 14.7 GB budget while 71,820 first uploads were allowed, and
+    // DLSS ran "out of VRAM (39)" into a driver fault (issue #1496; a
+    // 16 GB PC: +737 MB and 228,956 allocation failures). Admitted only
+    // where the pools guarantee the placement: the reserve fits in the
+    // largest single free piece and commits nothing new — which the faces of
+    // the 00:47:46 line did, and they stay admitted.
+    if used >= budget && largest_free < reserve {
         return FirstUpload::WholeCard;
     }
     FirstUpload::Allow
@@ -5812,7 +5837,8 @@ float4 lit() : SV_Target { return 1.0; }
                 128,
                 filled,
                 counted,
-                blocks
+                blocks,
+                0,
             ),
             super::FirstUpload::Allow
         );
@@ -5853,7 +5879,8 @@ float4 lit() : SV_Target { return 1.0; }
                 128,
                 filled,
                 counted_old,
-                blocks
+                blocks,
+                0,
             ),
             super::FirstUpload::Allow
         );
@@ -5866,7 +5893,8 @@ float4 lit() : SV_Target { return 1.0; }
                 128,
                 filled,
                 counted_new,
-                blocks
+                blocks,
+                0,
             ),
             super::FirstUpload::Allow
         );
@@ -5883,7 +5911,8 @@ float4 lit() : SV_Target { return 1.0; }
                 128,
                 filled,
                 counted_new,
-                blocks
+                blocks,
+                0,
             ),
             super::FirstUpload::WholeCard
         );
@@ -5914,7 +5943,10 @@ float4 lit() : SV_Target { return 1.0; }
                 128,
                 filled,
                 counted,
-                free_blocks
+                free_blocks,
+                // The largest single piece of the 893 MiB takes the 1 MiB face:
+                // a placement in it commits nothing new, the card stays as it is.
+                4 * MIB,
             ),
             super::FirstUpload::Allow
         );
@@ -5928,6 +5960,58 @@ float4 lit() : SV_Target { return 1.0; }
             free_blocks,
         );
         assert_eq!(cap, free_blocks - reserve);
+    }
+
+    /// #1496's T+16 min line, replayed: the card 2.3 GB past a 14,767 MiB
+    /// budget, 9,708 MiB in texture copies (under the 80% ceiling), 16 MiB
+    /// counted free in the blocks as a sum — and no piece of that sum as
+    /// large as a 12 MiB face. The old decision admitted such an upload on
+    /// the sum alone; placement then made a fresh heap, and VRAM grew while
+    /// 71,820 first uploads were allowed and DLSS ran "out of VRAM (39)".
+    /// Past the budget, admitted only where the largest single free piece
+    /// takes the reserve; the same upload with a piece that fits commits
+    /// nothing new and stays admitted.
+    #[test]
+    fn a_past_budget_card_needs_a_free_piece_that_fits() {
+        const MIB: u64 = 1 << 20;
+        let budget = 14767 * MIB;
+        let used = 15959 * MIB;
+        let free_blocks = 16 * MIB;
+        let filled = 9708 * MIB;
+        let ceiling = super::room_line(budget).saturating_add(128 * MIB).min(budget / 100 * 80);
+        assert!(filled + 12 * MIB < ceiling, "{filled} + reserve >= {ceiling}");
+        assert!(used >= budget && free_blocks >= 12 * MIB);
+        // The pieces: largest 8 MiB, reserve 12 MiB — a placement would make
+        // a fresh heap on a full card.
+        assert_eq!(
+            super::first_upload_decision(
+                Some([budget, used, 0, 0]),
+                12 * MIB,
+                false,
+                false,
+                128,
+                filled,
+                0,
+                free_blocks,
+                8 * MIB
+            ),
+            super::FirstUpload::WholeCard
+        );
+        // The largest piece takes the reserve: nothing new is committed.
+        assert_eq!(
+            super::first_upload_decision(
+                Some([budget, used, 0, 0]),
+                12 * MIB,
+                false,
+                false,
+                128,
+                filled,
+                0,
+                free_blocks,
+                12 * MIB
+            ),
+            super::FirstUpload::Allow
+        );
     }
 
     /// After the stale reserve is gone, the fresh retest still held 25,717
@@ -5959,29 +6043,29 @@ float4 lit() : SV_Target { return 1.0; }
         let memory = Some([budget, 6172 * MIB, 539 * MIB, 149 * MIB]);
         let ceiling = super::room_line(budget).saturating_add(128 * MIB).min(budget / 100 * 80);
         assert_eq!(
-            super::first_upload_decision(memory, 0, false, true, 128, 0, 0, 0),
+            super::first_upload_decision(memory, 0, false, true, 128, 0, 0, 0, 0),
             super::FirstUpload::ExplicitBudget
         );
         assert_eq!(
-            super::first_upload_decision(None, 0, false, false, 128, 0, 0, 0),
+            super::first_upload_decision(None, 0, false, false, 128, 0, 0, 0, 0),
             super::FirstUpload::NoMemory
         );
         assert_eq!(
-            super::first_upload_decision(memory, 0, false, false, 0, 0, 0, 0),
+            super::first_upload_decision(memory, 0, false, false, 0, 0, 0, 0, 0),
             super::FirstUpload::AllowanceOff
         );
         assert_eq!(
-            super::first_upload_decision(memory, 0, false, false, 128, ceiling, 0, 0),
+            super::first_upload_decision(memory, 0, false, false, 128, ceiling, 0, 0, 0),
             super::FirstUpload::FilledCeiling
         );
         // 880 MiB past the 6,172 MiB in use needs a new block and reaches the
         // 7,051 MiB budget; a byte that fits in free blocks would not.
         assert_eq!(
-            super::first_upload_decision(memory, 880 * MIB, false, false, 128, 0, 0, 0),
+            super::first_upload_decision(memory, 880 * MIB, false, false, 128, 0, 0, 0, 0),
             super::FirstUpload::WholeCard
         );
         assert_eq!(
-            super::first_upload_decision(memory, 0, true, false, 128, ceiling, budget, 0),
+            super::first_upload_decision(memory, 0, true, false, 128, ceiling, budget, 0, 0),
             super::FirstUpload::Allow
         );
     }

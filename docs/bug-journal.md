@@ -1,5 +1,23 @@
 # GPU residency bug journal
 
+## 2026-11-29, local time
+
+- **#1496, first uploads past the budget only where the pools guarantee the placement.**
+  `first_upload_decision` skipped the whole-card guard whenever the free blocks summed past
+  the reserve. The blocks' free bytes are a rough sum — fragmented over their ranges, and
+  pieces resting in quarantine are counted free of it — so a placement could still make a
+  fresh heap: a 16 GB card grew 2.3 GB past a 14.7 GB budget while 71,820 first uploads
+  were allowed and DLSS ran "out of VRAM (39)" into a driver fault; a 16 GB PC grew
+  +737 MB into 228,956 `0x8007000E` (two independent reproductions on the issue). Past the
+  budget the decision now asks the pool for the largest single free piece and admits only
+  a reserve that fits it — which the faces of the 00:47:46 line did, and they stay
+  admitted; the pool answers under its lock, and the question is asked only in the rare
+  past-budget state. With it, the first-upload window set itself to the cap when it
+  refused a past-cap request whole: the smaller faces of the same window were starved for
+  the rest; a refused request spends nothing now. `victory-gpu` lib suite 552 passed,
+  0 failed, 43 ignored (two new tests replayed the T+16 min room line and the starved
+  window; the 00:47:46 replay carries the largest piece now).
+
 ## 2026-11-25, Pacific time
 
 - **15:38, source verification.** The default `Play-VIctory.cmd` and its `fast` selector use the same local release. Its SHA-256 matches the build from `pareto-rtx-fast` at `fabb872`. The live window showed 81.4 ms/frame for an interval with 4,463 draws/frame. This observation has no controlled scene match.

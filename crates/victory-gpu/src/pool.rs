@@ -195,6 +195,11 @@ impl Ranges {
     fn whole(&self, size: u64) -> bool {
         self.0.get(&0) == Some(&size)
     }
+
+    /// The longest free run (0: none).
+    fn largest(&self) -> u64 {
+        self.0.values().copied().max().unwrap_or(0)
+    }
 }
 
 /// A part of a block.
@@ -405,6 +410,18 @@ impl<B: Clone> Pool<B> {
         self.blocks.iter().flatten().count()
     }
 
+    /// The largest single free piece the blocks hold now (pieces that rest in
+    /// quarantine count as taken: they are not free yet), as [`census`] sums
+    /// them: a placement within it commits no new card memory.
+    fn largest_free(&self) -> u64 {
+        self.blocks
+            .iter()
+            .flatten()
+            .map(|b| b.free.largest())
+            .max()
+            .unwrap_or(0)
+    }
+
     /// What the blocks hold now, for [`stats`].
     fn census(&self) -> Census {
         let mut c = Census::default();
@@ -539,6 +556,16 @@ static HELD: AtomicU64 = AtomicU64::new(0);
 /// by us that new textures take first.
 pub(crate) fn texture_room() -> u64 {
     (lock(&TEXTURES).blocks() as u64 * BLOCK).saturating_sub(HELD.load(Ordering::Relaxed))
+}
+
+/// The largest single free piece of the texture blocks (0: none): a
+/// placement within it commits no new card memory. The free bytes of the
+/// blocks are otherwise a rough sum ([`texture_room`]), fragmented over the
+/// blocks' ranges, and a placement past the pieces can still make a fresh
+/// heap (issue #1496). Asked only in the rare past-budget state of the
+/// first-upload admissions, under the pool's lock.
+pub(crate) fn texture_range_largest() -> u64 {
+    lock(&TEXTURES).largest_free()
 }
 
 /// For the memory line: blocks of textures and of staging buffers, in MiB.
