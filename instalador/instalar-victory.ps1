@@ -421,7 +421,19 @@ function Detectar-PC {
             <!-- aba Opções do jogo (as mesmas do F1, gravadas em victory-settings.txt) -->
             <Grid x:Name="PainelJogo" Visibility="Hidden">
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-              <StackPanel x:Name="Opcoes"/>
+              <StackPanel>
+                <Border x:Name="FaixaMem" Visibility="Collapsed" CornerRadius="6" Background="#3A2C10" BorderBrush="#7A5A1C" BorderThickness="1" Padding="10,6" Margin="0,0,0,8">
+                  <Grid>
+                    <TextBlock x:Name="FaixaMemTxt" Foreground="#F2A93B" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,150,0"
+                               Text="Placa de 8 GB: há ajustes de memória recomendados."/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Button x:Name="BtnMemDepois" Content="Agora não" Style="{StaticResource Botao}" Margin="0,0,6,0" Padding="8,3" FontSize="11"/>
+                      <Button x:Name="BtnMemAplicar" Content="Aplicar" Style="{StaticResource Primario}" Padding="10,3" FontSize="12"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+                <StackPanel x:Name="Opcoes"/>
+              </StackPanel>
               <Grid Grid.Row="2" Margin="0,12,0,0">
                 <TextBlock x:Name="OpcNota" Foreground="{StaticResource Suave}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,200,0" ToolTip="Arquivo: victory-settings.txt na pasta da instalação; o menu F1 lê e grava o mesmo."/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
@@ -461,7 +473,11 @@ function Detectar-PC {
             <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
           <Grid Grid.Row="0">
-            <TextBlock Text="Nesta pasta" Style="{StaticResource Titulo}"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top">
+              <TextBlock Text="Nesta pasta" Style="{StaticResource Titulo}"/>
+              <TextBlock x:Name="BtnRefresh" Text="↻" FontSize="14" Foreground="#6E7D92" Margin="8,0,0,0" Cursor="Hand"
+                         VerticalAlignment="Top" ToolTip="Atualizar agora (sozinho a cada 5 min e ao fechar o jogo)"/>
+            </StackPanel>
             <Border x:Name="InstSelo" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="4" Padding="7,1" Background="#2F3B4D">
               <TextBlock x:Name="InstEstado" FontSize="11" Foreground="#93A1B5" Text="procurando..."/>
             </Border>
@@ -560,9 +576,9 @@ try {
 } catch {}
 $ui = @{}
 foreach ($n in 'LinkGit', 'LinkUp', 'PcGpu', 'PcSerie', 'PcSerieTxt', 'PcCpu', 'PcRam', 'PcWin', 'PcDx', 'PcWg', 'PcWgTxt', 'ModoCompilar', 'ModoPronto', 'ProntoInfo', 'Pastas',
-    'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
+    'AbaInst', 'AbaJogo', 'PainelInst', 'PainelJogo', 'Opcoes', 'FaixaMem', 'FaixaMemTxt', 'BtnMemDepois', 'BtnMemAplicar', 'OpcNota', 'BtnPadrao', 'BtnSalvar', 'ResumoPerfil', 'JogoInfo', 'TxtPasta', 'BtnPasta',
     'TxtJogo', 'BtnJogo', 'Preload', 'Erro', 'AvisoNovo', 'AvisoTxt', 'InstSelo', 'InstEstado', 'InstVersao', 'InstVersaoSub', 'InstExe', 'InstExeSub', 'InstArq', 'PipesBox', 'CacheShaders', 'CacheShadersMb', 'CachePipes', 'CachePipesData', 'CacheDriver', 'BtnInstalar', 'Etapas', 'Barra', 'Log', 'Status', 'BtnAbrir', 'BtnJogar',
-    'InstVer', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois', 'BtnSalvarLog',
+    'InstVer', 'BtnRefresh', 'FaixaInst', 'FaixaTxt', 'BtnAtuInst', 'BtnAtuDepois', 'BtnSalvarLog',
     'AbaExp', 'PainelExp', 'ListaExp', 'ExpStatus', 'BtnExpAtualizar', 'BtnExpVoltar', 'BtnLogsJogo', 'BtnVerificar') {
     $ui[$n] = $win.FindName($n)
 }
@@ -696,10 +712,14 @@ $definicoes = @(
     @{ G = 'Memória de vídeo' }
     @{ C = @(
         @{ K = 'VICTORY_POOL_SMALL'; L = 'Texturas compactas'; On = '1'; Off = '0'; D = '0'
-           T = 'Texturas de até 64 KB ocupam só o que precisam (o launcher usa 64 KB cada). Numa 3060 Ti 8 GB: ~1 GB a menos de VRAM. Se o jogo fechar com erro da placa, desmarque.' }
+           T = 'Texturas de até 64 KB ocupam só o que precisam (padrão do VIctory desde 29/11). Numa 3060 Ti 8 GB: ~1 GB a menos de VRAM. Se o jogo fechar com erro da placa, desmarque.' }
         @{ K = 'VICTORY_SLOT_EVICT_PERCENT'; L = 'Liberar mais cedo'; On = '75'; Off = ''; D = ''
            X = @{ VICTORY_SLOT_EVICT_LOW_PERCENT = '60'; VICTORY_SLOT_EVICT_MB = '512' }
            T = 'Começa a tirar texturas paradas da placa em 75% do orçamento (padrão 85%), até 60%, 512 MB por vez.' }
+        @{ K = 'VICTORY_LEVELS_ON_DEMAND'; L = 'Níveis sob demanda'; On = 'auto'; Off = '0'; D = 'auto'
+           T = 'Só os níveis da textura que o jogo usa recebem memória (o VIctory liga sozinho em placas de até 8 GB). Na 3060 Ti 8 GB as texturas passaram a ir inteiras para a placa (6x mais envio, VRAM cheia): desmarcado volta a enviar só os níveis vistos.' }
+        @{ K = 'VICTORY_LIBRARY_KEEP_MB'; L = 'Manter todos os pipelines'; On = '0'; Off = ''; D = '0'
+           T = 'O VIctory reduz a biblioteca de pipelines aos da última sessão quando passa de 1 GB, e o resto volta a ser criado jogando (engasgos). Marcado, ela fica inteira (~1,2 GB no disco).' }
         @{ K = 'VICTORY_POOL_STATS'; L = 'Estatísticas no log'; On = '1'; Off = ''; D = ''
            T = 'Diagnóstico: grava no log como os blocos de textura estão ocupados. Custa um pouco de CPU.' }
     ) }
@@ -805,6 +825,7 @@ function Aplicar-Sugestao {
     if ($pc.VramGB -gt 0 -and $pc.VramGB -le 8) {
         Definir-Opcao 'VICTORY_POOL_SMALL' '1'
         Definir-Opcao 'VICTORY_SLOT_EVICT_PERCENT' '75'
+        Definir-Opcao 'VICTORY_LEVELS_ON_DEMAND' '0'
     }
     $script:regrasAtivas = $true
     Regras
@@ -847,9 +868,35 @@ function Carregar-Opcoes([string]$dest) {
         $script:regrasAtivas = $true
         Regras
         $ui.OpcNota.Text = 'Lidas da instalação (as mesmas do F1).'
+        Ver-FaixaMem $m $dest
     } else {
         $ui.OpcNota.Text = 'Sugerido para a sua placa.'
+        $ui.FaixaMem.Visibility = 'Collapsed'
     }
+}
+# Placas de até 8 GB, já instaladas: os ajustes de memória medidos na 3060 Ti 8 GB (30/11) numa faixa
+# com "Aplicar". Nada é gravado sem o clique; "Agora não" fica lembrado na pasta.
+$memRecomendado = [ordered]@{
+    VICTORY_LEVELS_ON_DEMAND = '0'; VICTORY_POOL_SMALL = '1'; VICTORY_SLOT_EVICT_PERCENT = '75'; VICTORY_LIBRARY_KEEP_MB = '0'
+}
+function Ver-FaixaMem($m, [string]$dest) {
+    $falta = @($memRecomendado.Keys | Where-Object { [string]$m[$_] -ne $memRecomendado[$_] })
+    $dispensou = Test-Path -LiteralPath (Join-Path $dest '.instalador-memoria-dispensada')
+    $oito = $pc.VramGB -gt 0 -and $pc.VramGB -le 8
+    $ui.FaixaMem.Visibility = $(if ($oito -and $falta.Count -and -not $dispensou) { 'Visible' } else { 'Collapsed' })
+    $ui.FaixaMem.ToolTip = 'Liga: texturas compactas, liberar mais cedo, manter todos os pipelines. Desliga: níveis sob demanda (na 3060 Ti 8 GB subiam a VRAM de ~6,2 para ~7,4 GB). Grava o victory-settings.txt.'
+}
+function Salvar-Opcoes {
+    $dest = Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA'
+    if (-not (Test-Path (Join-Path $dest 'scripts\play-foxhound.ps1'))) {
+        $ui.OpcNota.Text = 'Sem instalação: grava ao instalar.'; return $false
+    }
+    $arq = Join-Path $dest 'victory-settings.txt'
+    try {
+        [IO.File]::WriteAllText($arq, (Texto-Opcoes $arq))
+        $ui.OpcNota.Text = 'Salvo. Vale na próxima partida.'
+        return $true
+    } catch { $ui.OpcNota.Text = "Não foi possível salvar: $($_.Exception.Message)"; return $false }
 }
 function Mostrar-Aba([string]$qual) {
     foreach ($n in 'PainelInst', 'PainelJogo', 'PainelExp') { $ui[$n].Visibility = $(if ($n -eq $qual) { 'Visible' } else { 'Hidden' }) }
@@ -859,16 +906,15 @@ $ui.AbaJogo.Add_Checked({ Mostrar-Aba 'PainelJogo' })
 $ui.AbaExp.Add_Checked({ Mostrar-Aba 'PainelExp'; if (-not $X.Done -and -not $timerExp.IsEnabled) { Carregar-Exp } })
 $ui.ResumoPerfil.Add_MouseLeftButtonUp({ $ui.AbaJogo.IsChecked = $true })
 $ui.BtnPadrao.Add_Click({ Aplicar-Sugestao; $ui.OpcNota.Text = 'Sugerido: salve para usar.' })
-$ui.BtnSalvar.Add_Click({
+$ui.BtnSalvar.Add_Click({ [void](Salvar-Opcoes) })
+$ui.BtnMemAplicar.Add_Click({
+    foreach ($k in $memRecomendado.Keys) { Definir-Opcao $k $memRecomendado[$k] }
+    if (Salvar-Opcoes) { $ui.FaixaMem.Visibility = 'Collapsed'; $ui.OpcNota.Text = 'Ajustes de memória salvos. Valem na próxima partida.' }
+})
+$ui.BtnMemDepois.Add_Click({
+    $ui.FaixaMem.Visibility = 'Collapsed'
     $dest = Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA'
-    if (-not (Test-Path (Join-Path $dest 'scripts\play-foxhound.ps1'))) {
-        $ui.OpcNota.Text = 'Sem instalação: grava ao instalar.'; return
-    }
-    $arq = Join-Path $dest 'victory-settings.txt'
-    try {
-        [IO.File]::WriteAllText($arq, (Texto-Opcoes $arq))
-        $ui.OpcNota.Text = 'Salvo. Vale na próxima partida.'
-    } catch { $ui.OpcNota.Text = "Não foi possível salvar: $($_.Exception.Message)" }
+    try { [IO.File]::WriteAllText((Join-Path $dest '.instalador-memoria-dispensada'), (Get-Date -Format s)) } catch {}
 })
 Aplicar-Sugestao
 $ui.Preload.IsChecked = $true
@@ -1030,7 +1076,7 @@ function Mostrar-Modo {
     if (-not $pr) {
         $ui.ProntoInfo.Text = 'Compila na sua máquina: Git, Rust e Visual Studio C++ (cerca de 8 GB no C:).'
         $ui.ProntoInfo.Foreground = Pincel '#93A1B5'
-    } elseif (-not $script:aplicou.Online) {
+    } elseif (-not $script:aplicou.Online -and -not ($script:silencioso -and $o)) {
         $ui.ProntoInfo.Text = 'Procurando o victory.exe pronto' + @('.', '..', '...')[$script:giro % 3]
         $ui.ProntoInfo.Foreground = Pincel '#93A1B5'
     } elseif ($o -and $o.Pronto) {
@@ -1044,20 +1090,29 @@ function Mostrar-Modo {
 $ui.ModoCompilar.Add_Checked({ $script:modoTocado = $true; $ui.Erro.Visibility = 'Collapsed'; Mostrar-Modo; Mostrar-Aviso })
 $ui.ModoPronto.Add_Checked({ $script:modoTocado = $true; $ui.Erro.Visibility = 'Collapsed'; Mostrar-Modo; Mostrar-Aviso })
 Mostrar-Modo
-function Varrer-Pasta {
+# -Silencioso: atualização automática, sem apagar o que está na tela enquanto lê de novo;
+# -SemOnline: só o que é local (a parte online fica como estava)
+$script:silencioso = $false
+function Varrer-Pasta([switch]$Silencioso, [switch]$SemOnline) {
     if ($S.Running) { return }
     try { Atualizar-DicaLogs } catch {}
     $p = $ui.TxtPasta.Text.Trim().Trim('"')
     if (-not $p -or -not [IO.Path]::IsPathRooted($p)) { return }
     $R.Gen++; $R.Done = $false; $R.RapidoPronto = $false; $R.OnlineDone = $false
-    $script:aplicou = @{}; $script:resLocal = $null; $script:resOnline = $null
-    $ui.InstEstado.Text = 'procurando...'
-    $ui.InstSelo.Background = Pincel '#2F3B4D'; $ui.InstEstado.Foreground = Pincel '#93A1B5'
-    $ui.CachePipes.Text = '…'; $ui.CacheShaders.Text = '…'; $ui.CacheDriver.Text = '…'
-    $ui.CacheShadersMb.Text = 'shaders traduzidos · lendo…'; $ui.CachePipesData.Text = 'pipelines prontos · lendo…'
+    $script:aplicou = @{}
+    $script:silencioso = [bool]$Silencioso -and $null -ne $script:resLocal
+    if (-not $script:silencioso) {
+        $script:resLocal = $null; $script:resOnline = $null
+        $ui.InstEstado.Text = 'procurando...'
+        $ui.InstSelo.Background = Pincel '#2F3B4D'; $ui.InstEstado.Foreground = Pincel '#93A1B5'
+        $ui.CachePipes.Text = '…'; $ui.CacheShaders.Text = '…'; $ui.CacheDriver.Text = '…'
+        $ui.CacheShadersMb.Text = 'shaders traduzidos · lendo…'; $ui.CachePipesData.Text = 'pipelines prontos · lendo…'
+    }
     Iniciar-Job $varredura @($R, $R.Gen, (Destino-Atual))
-    Iniciar-Job $varreduraOnline @($R, $R.Gen, (Destino-Atual))
+    if ($SemOnline -and $script:silencioso) { $script:aplicou.OnlineSemMudar = $true }
+    else { Iniciar-Job $varreduraOnline @($R, $R.Gen, (Destino-Atual)) }
     $script:giro = 0
+    $script:ultimaLeitura = Get-Date
     $timerCache.Start()
 }
 function Selo([string]$texto, [string]$fundo, [string]$cor) {
@@ -1139,6 +1194,9 @@ $timerCache.Add_Tick({
         if ($script:pastaOpcoes -ne (Destino-Atual)) { Carregar-Opcoes (Destino-Atual) }
     }
     # 2) online: commits novos (o indicador gira enquanto confere)
+    if ($script:aplicou.Rapido -and -not $script:aplicou.Online -and $script:aplicou.OnlineSemMudar) {
+        $script:aplicou.Online = $true; Mostrar-Aviso; Mostrar-Modo
+    }
     if ($script:aplicou.Rapido -and -not $script:aplicou.Online) {
         if ($R.OnlineDone) { $script:aplicou.Online = $true; $script:resOnline = $R.Online; if ($ui.Erro.Text -like 'Ainda procurando*') { $ui.Erro.Visibility = 'Collapsed' } }
         Mostrar-Aviso
@@ -1153,7 +1211,11 @@ $timerCache.Add_Tick({
         $ui.CacheDriver.Text = Fmt-Bytes $res.DxB
         if ($null -ne $res.Pipes) {
             $ui.CachePipes.Text = ('{0:N0}' -f $res.Pipes) + $(if ($res.Conhecidos) { (' / {0:N0}' -f $res.Conhecidos) } else { '' })
-            if ($res.Conhecidos -and $res.Faltam -eq 0) {
+            $soUsados = $res.Conhecidos -and $res.Pipes -lt ($res.Conhecidos * 0.9)
+            if ($res.Conhecidos -and $res.Faltam -eq 0 -and $soUsados) {
+                $ui.CachePipesData.Text = 'pipelines prontos · só os já usados'; $ui.CachePipes.Foreground = Pincel '#F2A93B'
+                $ui.Preload.Content = 'Preparar shaders (todos os pipelines)'
+            } elseif ($res.Conhecidos -and $res.Faltam -eq 0) {
                 $ui.CachePipesData.Text = 'pipelines prontos · completo'; $ui.CachePipes.Foreground = Pincel '#57C891'
                 $ui.Preload.Content = 'Preparar shaders (já está completo)'
             } elseif ($res.Pipes -gt 0) {
@@ -1169,7 +1231,7 @@ $timerCache.Add_Tick({
             $ui.CachePipesData.Text = if ($res.Exe) { 'pipelines: sem resposta' } else { 'pipelines prontos (após compilar)' }
             $ui.Preload.Content = 'Preparar shaders (evita travadas)'
         }
-    } elseif (-not $script:aplicou.Cache) {
+    } elseif (-not $script:aplicou.Cache -and -not $script:silencioso) {
         $ui.CachePipesData.Text = 'pipelines prontos · lendo' + @('.', '..', '...')[$script:giro % 3]
     }
     if ($script:aplicou.Rapido -and $script:aplicou.Online -and $script:aplicou.Cache) { $timerCache.Stop() }
@@ -1621,8 +1683,16 @@ $worker = {
         $atual = 4
         if ($C.ExeJogo -and $C.Preload) {
             Etapa 4 'run'
-            Log 'Preparando os shaders (preload). Pode levar 30 min ou mais; se fechar, continua de onde parou.'
-            $cod = Rodar $exe "preload `"$($C.Jogo)`"" $dest
+            Log 'Preparando os shaders (preload de todos os pipelines). Pode levar 30 min ou mais; se fechar, continua de onde parou.'
+            # O VIctory novo prepara só os pipelines da última sessão quando ela deixou a lista
+            # (early-pipelines.txt): --all prepara todos. A biblioteca não é reduzida no fim
+            # (VICTORY_LIBRARY_KEEP_MB=0), como a opção "Manter todos os pipelines".
+            if ([string]$C.Opcoes -match '(?m)^VICTORY_LIBRARY_KEEP_MB=(.*?)\s*$' -and $Matches[1]) { $env:VICTORY_LIBRARY_KEEP_MB = $Matches[1] }
+            $cod = Rodar $exe "preload --all `"$($C.Jogo)`"" $dest
+            if ($cod -ne 0 -and (($script:saida -join ' ') -match "unexpected argument|unknown (option|argument)|found argument '--all'")) {
+                Log 'Este victory.exe não conhece o --all (versão antiga): preload normal.' 'warn'
+                $cod = Rodar $exe "preload `"$($C.Jogo)`"" $dest
+            }
             # o que a saída do preload diz
             foreach ($l in $script:saida) {
                 if ($l -match '(\d+) shaders in the cache, (\d+) do not translate') {
@@ -2194,7 +2264,9 @@ $ui.BtnJogar.Add_Click({
 
 # ---------------------------------------------------------------------------- atualização do próprio instalador
 $modoTxt = @{ exe = 'exe'; ps1 = 'script (.ps1)'; irm = 'remoto (irm)' }[$Modo]
-$ui.InstVer.Text = 'Instalador v{0} · {1}' -f $AppVersao, $(if ($AppBuild -eq 'dev') { 'dev' } else { "build $AppBuild" })
+# 13 dá azar: na tela aparece 12+1 (a versão de verdade não muda)
+function Versao-Tela([string]$v) { $v -replace '(^|\.)13$', '${1}12+1' }
+$ui.InstVer.Text = 'Instalador v{0} · {1}' -f (Versao-Tela $AppVersao), $(if ($AppBuild -eq 'dev') { 'dev' } else { "build $AppBuild" })
 $ui.InstVer.ToolTip = "Rodando como $modoTxt."
 
 # consulta as releases do instalador (tags instalador-v*) e acha a mais nova
@@ -2265,7 +2337,7 @@ function Verificar-Instalador {
     Rodar-Inst $verificaInst @($U, $AppVersao)
 }
 function Falha-Inst([string]$msg) {
-    $ui.FaixaTxt.Text = "Não deu para atualizar: $msg Baixe a v$($U.Ultima) na página da release."
+    $ui.FaixaTxt.Text = "Não deu para atualizar: $msg Baixe a v$(Versao-Tela $U.Ultima) na página da release."
     $ui.BtnAtuInst.Content = 'Abrir página'; $script:abrirPagina = $true
     $ui.BtnAtuInst.IsEnabled = $true; $ui.BtnAtuDepois.IsEnabled = $true
 }
@@ -2304,10 +2376,10 @@ $timerInst.Add_Tick({
     $timerInst.Stop()
     if ($U.Fase -eq 'verificar') {
         if (-not $U.Verificou) { $ui.InstVer.ToolTip = "Rodando como $modoTxt. Não foi possível verificar se há versão nova."; return }
-        if ($U.Nova) {
+        if ($U.Nova -and $U.Ultima -ne $script:avisoDispensado) {
             $ui.FaixaTxt.Text = if ($Modo -eq 'irm') {
-                "Você está rodando uma versão antiga do instalador (v$AppVersao). A atual é a v$($U.Ultima)."
-            } else { "Nova versão do instalador: v$($U.Ultima). Você tem a v$AppVersao." }
+                "Você está rodando uma versão antiga do instalador (v$(Versao-Tela $AppVersao)). A atual é a v$(Versao-Tela $U.Ultima)."
+            } else { "Nova versão do instalador: v$(Versao-Tela $U.Ultima). Você tem a v$(Versao-Tela $AppVersao)." }
             $ui.BtnAtuInst.IsEnabled = -not $S.Running
             $ui.FaixaInst.Visibility = 'Visible'
         } else {
@@ -2331,7 +2403,42 @@ $ui.BtnAtuInst.Add_Click({
     $U.Done = $false; $U.Fase = 'baixar'; $U.Ok = $false; $U.Erro = $null
     Rodar-Inst $baixaInst @($U, $nome, $url, $urlS)
 })
-$ui.BtnAtuDepois.Add_Click({ $ui.FaixaInst.Visibility = 'Collapsed' })
+$ui.BtnAtuDepois.Add_Click({ $ui.FaixaInst.Visibility = 'Collapsed'; $script:avisoDispensado = $U.Ultima })
+
+# ---------------------------------------------------------------------------- atualização automática da tela
+# A cada 5 min relê a pasta (shaders, pipelines, exe) sem apagar a tela; a cada 15 min também o GitHub
+# (commits novos, exe pronto) e se há instalador novo. Ao fechar o jogo, relê na hora. Nada roda
+# enquanto instala ou com o jogo aberto (o "warm --limit 0" usaria o victory.exe junto com o jogo).
+$script:jogoAberto = $false; $script:voltasAuto = 0
+function Jogo-Aberto { [bool](Get-Process -Name 'victory' -ErrorAction SilentlyContinue) }
+$ui.BtnRefresh.Add_MouseLeftButtonUp({
+    if ($S.Running) { return }
+    if (Jogo-Aberto) { $ui.Status.Text = 'Feche o jogo para atualizar os números.'; $ui.Status.Foreground = Pincel '#93A1B5'; return }
+    Varrer-Pasta -Silencioso
+    if (-not $timerInst.IsEnabled) { Verificar-Instalador }
+})
+$ui.BtnRefresh.Add_MouseEnter({ $ui.BtnRefresh.Foreground = Pincel '#F2A93B' })
+$ui.BtnRefresh.Add_MouseLeave({ $ui.BtnRefresh.Foreground = Pincel '#6E7D92' })
+$timerAuto = New-Object Windows.Threading.DispatcherTimer
+$timerAuto.Interval = [TimeSpan]::FromSeconds(5)
+$script:proximaAuto = (Get-Date).AddMinutes(5)
+$timerAuto.Add_Tick({
+    $aberto = Jogo-Aberto
+    if ($script:jogoAberto -and -not $aberto -and -not $S.Running) {
+        # o jogo acabou de fechar: pipelines e log mudaram
+        $script:jogoAberto = $false
+        Varrer-Pasta -Silencioso -SemOnline
+        $script:proximaAuto = (Get-Date).AddMinutes(5)
+        return
+    }
+    $script:jogoAberto = $aberto
+    if ($aberto -or $S.Running -or $timerInst.IsEnabled -or (Get-Date) -lt $script:proximaAuto) { return }
+    $script:proximaAuto = (Get-Date).AddMinutes(5)
+    $script:voltasAuto++
+    $online = ($script:voltasAuto % 3) -eq 0
+    if ($online) { Varrer-Pasta -Silencioso; Verificar-Instalador } else { Varrer-Pasta -Silencioso -SemOnline }
+})
+$timerAuto.Start()
 
 $win.Add_Closing({
     param($sender, $e)
