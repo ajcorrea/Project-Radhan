@@ -886,9 +886,39 @@ function Ver-FaixaMem($m, [string]$dest) {
     $ui.FaixaMem.Visibility = $(if ($oito -and $falta.Count -and -not $dispensou) { 'Visible' } else { 'Collapsed' })
     $ui.FaixaMem.ToolTip = 'Liga: texturas compactas, liberar mais cedo, manter todos os pipelines. Desliga: níveis sob demanda (na 3060 Ti 8 GB subiam a VRAM de ~6,2 para ~7,4 GB). Grava o victory-settings.txt.'
 }
+# O script de jogo do VIctory: scripts\play-nvidia.ps1 (desde a v2026.11.30.03) ou play-foxhound.ps1 (antes).
+function Tem-ScriptJogo($dest) {
+    (Test-Path (Join-Path $dest 'scripts\play-nvidia.ps1')) -or (Test-Path (Join-Path $dest 'scripts\play-foxhound.ps1'))
+}
+# jogar.ps1/jogar.cmd: escolhem o script na hora de jogar, então servem às duas versões.
+function Escrever-Jogar($dest, $exe) {
+    $l = @(
+        '# Criado pelo instalador AJCorrea (github.com/ajcorrea/Victory-NVIDIA).',
+        '# As opções do jogo ficam em victory-settings.txt (menu F1 ou aba Opções do jogo do instalador).',
+        "`$ErrorActionPreference = 'Continue'",
+        'Set-Location $PSScriptRoot',
+        "`$s = Join-Path `$PSScriptRoot 'scripts\play-nvidia.ps1'",
+        "if (-not (Test-Path `$s)) { `$s = Join-Path `$PSScriptRoot 'scripts\play-foxhound.ps1' }",
+        ("& `$s -Exe '{0}'" -f ($exe -replace "'", "''"))
+    )
+    Set-Content -Path (Join-Path $dest 'jogar.ps1') -Value $l -Encoding UTF8
+    Set-Content -Path (Join-Path $dest 'jogar.cmd') -Encoding ASCII -Value @(
+        '@echo off', 'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0jogar.ps1"', 'if errorlevel 1 pause')
+}
+# Um jogar.ps1 antigo chama scripts\play-foxhound.ps1 fixo: depois de atualizar o VIctory ele não abre o jogo.
+function Reparar-Jogar($dest) {
+    $jp = Join-Path $dest 'jogar.ps1'
+    if (-not (Test-Path $jp)) { return $false }
+    $t = Get-Content -LiteralPath $jp -Raw
+    if ($t -notmatch "PSScriptRoot 'scripts\\play-foxhound\.ps1'\) -Exe") { return $false }
+    if (-not (Test-Path (Join-Path $dest 'scripts\play-nvidia.ps1'))) { return $false }
+    $m = [regex]::Match($t, "-Exe\s*=?\s*'((?:[^']|'')+)'")
+    if (-not $m.Success) { return $false }
+    try { Escrever-Jogar $dest ($m.Groups[1].Value -replace "''", "'"); return $true } catch { return $false }
+}
 function Salvar-Opcoes {
     $dest = Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA'
-    if (-not (Test-Path (Join-Path $dest 'scripts\play-foxhound.ps1'))) {
+    if (-not (Tem-ScriptJogo $dest)) {
         $ui.OpcNota.Text = 'Sem instalação: grava ao instalar.'; return $false
     }
     $arq = Join-Path $dest 'victory-settings.txt'
@@ -1718,16 +1748,7 @@ $worker = {
         [IO.File]::WriteAllText((Join-Path $dest 'victory-settings.txt'), $C.Opcoes)
         Log 'Opções do jogo gravadas em victory-settings.txt (as mesmas do F1)' 'ok'
         if ($C.ExeJogo) {
-            $l = @(
-                '# Criado pelo instalador AJCorrea (github.com/ajcorrea/Victory-NVIDIA).',
-                '# As opções do jogo ficam em victory-settings.txt (menu F1 ou aba Opções do jogo do instalador).',
-                "`$ErrorActionPreference = 'Continue'",
-                'Set-Location $PSScriptRoot',
-                ("& (Join-Path `$PSScriptRoot 'scripts\play-foxhound.ps1') -Exe '{0}'" -f ($C.ExeJogo -replace "'", "''"))
-            )
-            Set-Content -Path (Join-Path $dest 'jogar.ps1') -Value $l -Encoding UTF8
-            Set-Content -Path (Join-Path $dest 'jogar.cmd') -Encoding ASCII -Value @(
-                '@echo off', 'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0jogar.ps1"', 'if errorlevel 1 pause')
+            Escrever-Jogar $dest $C.ExeJogo
             Log "Atalho criado: $(Join-Path $dest 'jogar.cmd')" 'ok'
         } else { Log 'Sem a pasta do jogo: o atalho jogar.cmd não foi criado.' 'warn' }
         Etapa 5 'ok'
@@ -2256,6 +2277,7 @@ $ui.BtnAbrir.Add_Click({
 $ui.BtnJogar.Add_Click({
     $d = if ($S.Config -and $S.Config.Destino) { $S.Config.Destino } else { Destino-Atual }
     $cmd = Join-Path $d 'jogar.cmd'
+    [void](Reparar-Jogar $d)
     if (Test-Path -LiteralPath $cmd) {
         Start-Process $cmd -WorkingDirectory $d
         $ui.Status.Text = 'Jogo iniciado. O log fica em %LOCALAPPDATA%\victory\logs.'; $ui.Status.Foreground = Pincel '#93A1B5'
@@ -2461,6 +2483,7 @@ $win.Add_SourceInitialized({
 try { [void][VicUi.Native]::ShowWindow([VicUi.Native]::GetConsoleWindow(), 0) } catch {}
 
 $win.Add_ContentRendered({
+    try { if (Reparar-Jogar (Destino-Atual)) { Log 'Atalho jogar.cmd ajustado para o scripts\play-nvidia.ps1 (VIctory v2026.11.30.03 ou mais novo)' 'ok' } } catch {}
     Varrer-Pasta; Varrer-Jogo; Verificar-Instalador
     # sobra da troca do exe (a versão anterior, renomeada para .old)
     if ($Modo -eq 'exe') { try { Remove-Item -LiteralPath "$ExeAtual.old" -Force -ErrorAction Stop } catch {} }
