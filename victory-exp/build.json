@@ -1,7 +1,7 @@
 {
-  "commit": "2db67bd3bf6b945dada8d285564671d9d5968ddf",
+  "commit": "16eb26203bb0e7f2be459fe207ccb6f45171a59d",
   "base": "41adb55167fa778fcaa5dc36fa18a1fa8dacd657",
   "prs": [],
-  "testada": "Teste C: só sem abf4fe07 (#2509, cópias pequenas em paralelo)",
+  "testada": "Teste D: só sem 9780f5c4 (#2971, pedaços de página juntados em blocos de cópia)",
   "observacao": "Oficial v2026.11.29.05 (41adb55) com commits desfeitos para achar a regressão das travadas em áreas novas (3060 Ti 8 GB). Mesmo tradutor: usa o mesmo preload."
 }
