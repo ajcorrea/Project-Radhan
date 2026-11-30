@@ -1,7 +1,7 @@
 {
-  "commit": "16eb26203bb0e7f2be459fe207ccb6f45171a59d",
+  "commit": "439cf7abfee08e8b54044ca823988b8a6668a97c",
   "base": "41adb55167fa778fcaa5dc36fa18a1fa8dacd657",
   "prs": [],
-  "testada": "Teste D: só sem 9780f5c4 (#2971, pedaços de página juntados em blocos de cópia)",
+  "testada": "Teste E: só sem f37bf099 (#2530, atualização do shadow com menos travas)",
   "observacao": "Oficial v2026.11.29.05 (41adb55) com commits desfeitos para achar a regressão das travadas em áreas novas (3060 Ti 8 GB). Mesmo tradutor: usa o mesmo preload."
 }
