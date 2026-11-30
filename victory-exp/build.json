@@ -1,7 +1,7 @@
 {
-  "commit": "dcdc5e9c7a3989041fb1c707a959afb2aff46c68",
-  "base": "d4b5d51702db615bd0aec74a35b042f60ba4cf62",
-  "prs": [1487, 128, 856, 1763, 1677, 1658, 1561, 1675, 1673, 1553, 994],
-  "testada": "Ainda em teste na RTX 3060 Ti 8 GB (foco: VRAM passando do limite em sessões longas e CPU)",
-  "observacao": "Não muda o tradutor de shaders: usa o mesmo preload da build oficial d4b5d51. Fora desta build: #891 e #884 (conflitam com o main atual)."
+  "commit": "10161a312aed1fccbd9a37d401c9c1b6225c1169",
+  "base": "f72cec7714aa6d6e274b761fb6fa40bfcf44243b",
+  "prs": [],
+  "testada": "Comparação na RTX 3060 Ti 8 GB: oficial v2026.11.29.04, antes do último lote de cópias e acompanhamento de escrita (#2814, #2604, #2854, #2971, #2509, #2116, #2530, #2607)",
+  "observacao": "Código oficial sem mudanças. Mesmo tradutor de shaders do 41adb55 (v2026.11.29.05): usa o mesmo preload."
 }
