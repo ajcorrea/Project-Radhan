@@ -1,7 +1,7 @@
 {
-  "commit": "10161a312aed1fccbd9a37d401c9c1b6225c1169",
-  "base": "f72cec7714aa6d6e274b761fb6fa40bfcf44243b",
+  "commit": "2964cdedff5b08ae8e631b7a985c26c0cbb76058",
+  "base": "41adb55167fa778fcaa5dc36fa18a1fa8dacd657",
   "prs": [],
-  "testada": "Comparação na RTX 3060 Ti 8 GB: oficial v2026.11.29.04, antes do último lote de cópias e acompanhamento de escrita (#2814, #2604, #2854, #2971, #2509, #2116, #2530, #2607)",
-  "observacao": "Código oficial sem mudanças. Mesmo tradutor de shaders do 41adb55 (v2026.11.29.05): usa o mesmo preload."
+  "testada": "Teste A: sem o grupo do acompanhamento de escrita (#2814, #2604, #2854, #2834, #2795)",
+  "observacao": "Oficial v2026.11.29.05 (41adb55) com commits desfeitos para achar a regressão das travadas em áreas novas (3060 Ti 8 GB). Mesmo tradutor: usa o mesmo preload."
 }
