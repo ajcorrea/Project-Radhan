@@ -1034,6 +1034,10 @@ $varredura = {
             if ($txt -match '(\d+) pipelines known, (\d+) made before \(([0-9a-f]+), on ([^)]*)\), (\d+) bad; (\d+) to make') {
                 $res.Conhecidos = [int]$Matches[1]; $res.Pipes = [int]$Matches[2]
                 $res.Placa = $Matches[4]; $res.Ruins = [int]$Matches[5]; $res.Faltam = [int]$Matches[6]
+            } elseif ($txt -match '(\d+) pipelines known, \d+ to warm, named in [\d.]+ s \(\d+ have no host pipeline here\); (\d+) made before by what is in them \(([0-9a-f]+), on ([^)]*)\), (\d+) the same as another, (\d+) bad; (\d+) to make') {
+                # formato do VIctory v2026.11.30.02+ (marcas por nome; os gêmeos contam como prontos)
+                $res.Conhecidos = [int]$Matches[1]; $res.Pipes = [int]$Matches[2] + [int]$Matches[5]
+                $res.Placa = $Matches[4]; $res.Ruins = [int]$Matches[6]; $res.Faltam = [int]$Matches[7]
             }
         } catch {}
     }
