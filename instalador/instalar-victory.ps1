@@ -1388,6 +1388,7 @@ $worker = {
     function Log([string]$t, [string]$k = 'info') { $S.Queue.Enqueue(@($k, $t)) }
     function Etapa([int]$i, [string]$st) { $S.Steps[$i] = $st }
     function Falhar([string]$t) { throw $t }
+    ${function:Escrever-Jogar} = [scriptblock]::Create($S.FnJogar)
     function Atualizar-Path {
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
                     [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:USERPROFILE\.cargo\bin"
@@ -1843,6 +1844,7 @@ function Iniciar-Instalacao($exp) {
     $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
     $script:job = [powershell]::Create()
     $script:job.Runspace = $rs
+    $S.FnJogar = ${function:Escrever-Jogar}.ToString()   # o worker roda em outro runspace
     [void]$script:job.AddScript($worker.ToString()).AddArgument($S)
     [void]$script:job.BeginInvoke()
     $timer.Start()
