@@ -1425,7 +1425,9 @@ fn default_window_card_mb(local_vram_budget: Option<u64>) -> u64 {
     match local_vram_budget.map(|b| b >> 20) {
         Some(mb) if mb >= 20 * 1024 => 5120,
         Some(mb) if mb > 12 * 1024 => 2560,
-        Some(mb) if mb >= 8 * 1024 => (mb * 9 / 100).min(1024),
+        // 8 GB cards report a budget of ~6.8-7.3 GiB (RTX 3060 Ti: 7,256 MB), under 8 GiB:
+        // they had no room at all for windows. From 6 GiB on, the same 9%.
+        Some(mb) if mb >= 6 * 1024 => (mb * 9 / 100).min(1024),
         _ => 0,
     }
 }
@@ -1467,6 +1469,34 @@ fn default_window_card_percent(budget: u64) -> u64 {
 /// all of it. The cap keeps what play leaves free for frame generation
 /// (`DARNER_TEXTURE_ROOM_PERCENT` 86 or 80, 1.5 to 2 GB) free of windows
 /// too.
+/// Whether a window of `size` bytes fits on the card now, `used` of `budget` in use.
+///
+/// By default as before: under [`window_line`] (at least 80% of the budget, never past the
+/// texture line) and under the texture line itself ([`crate::resource::card_copy_fits`]).
+///
+/// With `DARNER_CARD_WINDOWS_PERCENT` set, that share of the budget is the window's only line:
+/// windows may go past the texture line. On an 8 GB card (RTX 3060 Ti, budget 7,256 MB) the card
+/// held 5.4-5.9 GB before any window (textures 2.3 GB, title buffers 0.9 GB, targets 1.3 GB), so
+/// with the default lines no window ever went to the card and 4.3 GB of windows stayed in the
+/// PC's memory, read over the bus by the title's shaders (darner-nvidia-20261202-003347.log).
+fn window_fits(budget: u64, used: u64, size: u64, memory: Option<[u64; 4]>) -> bool {
+    static SET: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    let explicit = *SET.get_or_init(|| {
+        std::env::var("DARNER_CARD_WINDOWS_PERCENT").ok().and_then(|v| v.trim().parse::<u64>().ok()).map(|p| p.clamp(50, 97))
+    });
+    if let Some(percent) = explicit {
+        return used.saturating_add(size) <= budget / 100 * percent;
+    }
+    used + size
+        <= window_line(
+            budget,
+            window_card_percent(budget),
+            card_room_kept() + crate::resource::targets_room_kept(memory),
+            crate::resource::room_line(budget),
+        )
+        && crate::resource::card_copy_fits(budget, used, size)
+}
+
 fn window_line(budget: u64, percent: u64, kept: u64, cap: u64) -> u64 {
     let share = |percent: u64| budget / 100 * percent;
     share(percent).saturating_sub(kept).min(cap).max(share(percent.min(80)))
@@ -1488,14 +1518,7 @@ fn window_admission(size: u64) -> Result<(), crate::residency::Fallback> {
     }
     let memory = host.video_memory();
     if let Some([budget, used, ..]) = memory
-        && (used + size
-            > window_line(
-                budget,
-                window_card_percent(budget),
-                card_room_kept() + crate::resource::targets_room_kept(memory),
-                crate::resource::room_line(budget),
-            )
-            || !crate::resource::card_copy_fits(budget, used, size))
+        && !window_fits(budget, used, size, memory)
     {
         return Err(Fallback::Budget);
     }
@@ -1721,14 +1744,7 @@ fn window_room_for(size: u64) -> Option<ID3D12Resource> {
     // size, less the room kept) and never pass the texture line either.
     let memory = host.video_memory();
     if let Some([budget, used, ..]) = memory
-        && (used + size
-            > window_line(
-                budget,
-                window_card_percent(budget),
-                card_room_kept() + crate::resource::targets_room_kept(memory),
-                crate::resource::room_line(budget),
-            )
-            || !crate::resource::card_copy_fits(budget, used, size))
+        && !window_fits(budget, used, size, memory)
     {
         WINDOW_ROOM_REFUSED[0].fetch_add(1, Ordering::Relaxed);
         WINDOW_ROOM_REFUSED[1].fetch_add(size, Ordering::Relaxed);
@@ -2253,6 +2269,13 @@ pub(crate) fn hot_windows_report(frames: f64) {
     };
     let (sums, top) = hot_table(&rows, 16);
     let mb = |b: u64| b as f64 / (1u64 << 20) as f64;
+    tracing::info!(
+        "windows on the card: {:.0} MB of at most {:.0} MB; turned away for room since the start: {} windows, {:.0} MB",
+        mb(WINDOW_CARD_BYTES.load(Ordering::Relaxed)),
+        mb(window_card_most()),
+        WINDOW_ROOM_REFUSED[0].load(Ordering::Relaxed),
+        mb(WINDOW_ROOM_REFUSED[1].load(Ordering::Relaxed)),
+    );
     tracing::info!(
         "windows outside buffers by where shaders read them, asks per frame over {frames:.0} frames (DARNER_CARD_TIMES):          on the card {} windows {:.0} MB {:.0} asks; held page by page {} {:.0} MB {:.0} asks; over the bus {} {:.0} MB {:.0} asks",
         sums[0][0],
@@ -13911,7 +13934,9 @@ mod window_tests {
     fn window_room_follows_the_budget() {
         const GIB: u64 = 1 << 30;
         assert_eq!(super::default_window_card_mb(None), 0);
-        assert_eq!(super::default_window_card_mb(Some(6 * GIB)), 0);
+        assert_eq!(super::default_window_card_mb(Some(5 * GIB)), 0);
+        assert_eq!(super::default_window_card_mb(Some(6 * GIB)), 552);
+        assert_eq!(super::default_window_card_mb(Some(7256 << 20)), 653);
         assert_eq!(super::default_window_card_mb(Some(8 * GIB)), 737);
         assert_eq!(super::default_window_card_mb(Some(11229 << 20)), 1010);
         assert_eq!(super::default_window_card_mb(Some(12 * GIB)), 1024);
