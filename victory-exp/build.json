@@ -1,8 +1,8 @@
 {
-  "commit": "511989c1650e256bfca25dcef9f8ae3c12dbff75",
+  "commit": "4a6eaa3f52114f4fee2a878adec9b4d87727b470",
   "base": "a7d321b149a42af233d7487b9656e1b61d27857b",
   "prs": [],
-  "testada": "Janelas na VRAM em placas de 8 GB: DARNER_CARD_WINDOWS_PERCENT como linha única e espaço a partir de 6 GiB de orçamento",
-  "observacao": "Darner oficial (a7d321b) com o patch das janelas da memória do jogo na placa (3060 Ti 8 GB: 4,3 GB lidos pela PCIe). Mesmo tradutor: usa o mesmo preload.",
+  "testada": "Sondagem: multiplicação legacy do console como produto simples (DARNER_LEGACY_MUL_PLAIN=1)",
+  "observacao": "Darner oficial (a7d321b) com uma chave de medição no tradutor. Desligada, igual à oficial; ligada (DARNER_LEGACY_MUL_PLAIN=1 no darner-settings.txt), muda a tradução e pede preload novo. Não é exata: só para medir.",
   "projeto": "darner"
 }
