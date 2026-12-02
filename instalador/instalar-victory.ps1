@@ -975,6 +975,48 @@ function Reparar-Jogar($dest) {
     if (-not $m.Success) { return $false }
     try { Escrever-Jogar $dest ($m.Groups[1].Value -replace "''", "'"); return $true } catch { return $false }
 }
+# Os padrões do "darner play" (lista SETTINGS do apps\darner\src\play.rs da versão instalada).
+# O jogar.cmd inicia pelo scripts\play-nvidia.ps1, que não aplica vários deles; dois (EXACT64 e
+# SAMPLED_MARKS) entram na chave do cache de shaders: sem eles o preload não vale e o jogo compila jogando.
+function Padroes-Play([string]$d) {
+    $f = Join-Path $d 'apps\darner\src\play.rs'
+    if (-not (Test-Path -LiteralPath $f)) { return @() }
+    $m = [regex]::Match([IO.File]::ReadAllText($f), '(?s)const SETTINGS: &\[\(&str, &str\)\] = &\[(.*?)\r?\n\];')
+    if (-not $m.Success) { return @() }
+    $lista = New-Object System.Collections.Generic.List[object]
+    foreach ($l in ($m.Groups[1].Value -split "`n")) {
+        if ($l.TrimStart().StartsWith('//')) { continue }
+        foreach ($x in [regex]::Matches($l, '\("(DARNER_[A-Z0-9_]+)",\s*"([^"]*)"\)')) { $lista.Add(@($x.Groups[1].Value, $x.Groups[2].Value)) }
+    }
+    , $lista.ToArray()
+}
+# Põe no darner-settings.txt os padrões que faltam ou estão vazios; não mexe nos que têm valor
+# (escolha do usuário ou do F1) nem no ambiente, que é do menu. Devolve quantos gravou.
+function Alinhar-Padroes([string]$d) {
+    if (-not (Eh-Darner $d)) { return 0 }
+    $pad = Padroes-Play $d
+    if (-not $pad -or $pad.Count -lt 10) { return 0 }
+    $arq = Arq-Opcoes $d -Gravar
+    $linhas = New-Object System.Collections.Generic.List[string]
+    if (Test-Path -LiteralPath $arq) { foreach ($l in [IO.File]::ReadAllLines($arq)) { $linhas.Add($l) } }
+    else { $linhas.Add('# Saved by the F1 menu; applied over the play settings at every start (an empty value: unset).') }
+    $onde = @{}
+    for ($i = 0; $i -lt $linhas.Count; $i++) { if ($linhas[$i] -match '^\s*(DARNER_[A-Z0-9_]+)\s*=(.*)$') { $onde[$Matches[1]] = $i } }
+    $n = 0; $marcou = $false
+    foreach ($p in $pad) {
+        $k = $p[0]; $v = $p[1]
+        if ($k -eq 'DARNER_AMBIENT' -or $k -eq 'DARNER_AMBIENT_AIR') { continue }
+        if ($onde.ContainsKey($k)) {
+            $i = $onde[$k]
+            if ($linhas[$i] -match '^\s*DARNER_[A-Z0-9_]+\s*=\s*$') { $linhas[$i] = "$k=$v"; $n++ }
+        } else {
+            if (-not $marcou) { $linhas.Add('# Padrões do "darner play", postos pelo instalador AJCorrea: o jogo inicia igual a ele e ao preload.'); $marcou = $true }
+            $linhas.Add("$k=$v"); $onde[$k] = $linhas.Count - 1; $n++
+        }
+    }
+    if ($n -gt 0) { [IO.File]::WriteAllText($arq, (($linhas -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding($false))) }
+    $n
+}
 function Salvar-Opcoes {
     $dest = Pasta-Proj $ui.TxtPasta.Text.Trim().Trim('"')
     if (-not (Tem-ScriptJogo $dest)) {
@@ -2437,6 +2479,7 @@ $ui.BtnJogar.Add_Click({
     $d = if ($S.Config -and $S.Config.Destino) { $S.Config.Destino } else { Destino-Atual }
     $cmd = Join-Path $d 'jogar.cmd'
     [void](Reparar-Jogar $d)
+    try { [void](Alinhar-Padroes $d) } catch {}
     if (Test-Path -LiteralPath $cmd) {
         Start-Process $cmd -WorkingDirectory $d
         $ui.Status.Text = 'Jogo iniciado. O log fica em %LOCALAPPDATA%\darner\logs.'; $ui.Status.Foreground = Pincel '#93A1B5'
@@ -2645,6 +2688,7 @@ try { [void][VicUi.Native]::ShowWindow([VicUi.Native]::GetConsoleWindow(), 0) } 
 
 $win.Add_ContentRendered({
     try { if (Reparar-Jogar (Destino-Atual)) { Log 'Atalho jogar.cmd ajustado para o scripts\play-nvidia.ps1 (VIctory v2026.11.30.03 ou mais novo)' 'ok' } } catch {}
+    try { $np = Alinhar-Padroes (Destino-Atual); if ($np -gt 0) { Log "darner-settings.txt: $np padrões do darner play postos (o jogo inicia igual ao preload)" 'ok' } } catch {}
     Varrer-Pasta; Varrer-Jogo; Verificar-Instalador
     Iniciar-Ping
     # sobra da troca do exe (a versão anterior, renomeada para .old)
