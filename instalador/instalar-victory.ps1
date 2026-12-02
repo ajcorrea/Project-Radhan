@@ -12,7 +12,7 @@
   Ao abrir, confere se saiu uma versão nova do instalador e oferece atualizar (exe ou .ps1).
 #>
 param(
-    [string]$Pasta = 'C:\Victory',
+    [string]$Pasta = '',
     [string]$Jogo = '',
     [switch]$ViaWeb,   # aberto pelo web.ps1 (irm | iex)
     [switch]$SimularWin10   # teste: mostra a tela como num Windows 10 sem winget (a instalação real não muda)
@@ -48,6 +48,8 @@ $UpstreamApi = 'https://codeberg.org/api/v1/repos/TrustNo1-Coder/Darner'
 # Por dentro o instalador segue com os nomes VICTORY_ das opções; o nome do projeto vem da pasta instalada.
 # Este texto também roda nas tarefas em segundo plano (varreduras e instalação), que têm o seu próprio escopo.
 $ComumTxt = @'
+# a pasta do projeto dentro da pasta escolhida: VIctory-NVIDIA (instalações de antes do Darner) ou Darner
+function Pasta-Proj([string]$p) { if (Test-Path -LiteralPath (Join-Path $p 'VIctory-NVIDIA')) { Join-Path $p 'VIctory-NVIDIA' } else { Join-Path $p 'Darner' } }
 function Eh-Darner([string]$d) { [bool]$d -and (Test-Path -LiteralPath (Join-Path $d 'apps\darner')) }
 function Nome-Projeto([string]$d) { if (Eh-Darner $d) { 'darner' } else { 'victory' } }
 function Caminho-Exe([string]$d) { Join-Path $d ('target\release\' + (Nome-Projeto $d) + '.exe') }
@@ -110,7 +112,7 @@ function Detectar-PC {
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AJCorrea · Instalador Darner (VIctory-NVIDIA)" Width="960" SizeToContent="Height"
+        Title="AJCorrea · Instalador Darner" Width="960" SizeToContent="Height"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         Background="#19212D" Foreground="#E9EEF5"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" UseLayoutRounding="True">
@@ -373,7 +375,7 @@ function Detectar-PC {
             <RadioButton x:Name="AbaInst" GroupName="aba" Content="Instalação" Style="{StaticResource Seg}" IsChecked="True"/>
             <RadioButton x:Name="AbaJogo" GroupName="aba" Content="Opções do jogo" Style="{StaticResource Seg}"/>
             <RadioButton x:Name="AbaExp" GroupName="aba" Content="Builds experimentais" Style="{StaticResource Seg}"
-                         ToolTip="victory.exe já compilado (oficial + PRs de desempenho), sem precisar de Rust nem Visual Studio"/>
+                         ToolTip="darner.exe já compilado (oficial + PRs de desempenho), sem precisar de Rust nem Visual Studio"/>
           </StackPanel>
           <Grid Grid.Row="1">
             <!-- aba Instalação -->
@@ -419,17 +421,17 @@ function Detectar-PC {
                   <Button Grid.Row="1" Grid.Column="2" x:Name="BtnJogo" Content="…" Style="{StaticResource Botao}" Width="34" Height="30" Padding="0" ToolTip="Escolher pasta"/>
                   <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" x:Name="JogoInfo" FontSize="11" Foreground="{StaticResource Suave}"
                              VerticalAlignment="Top" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Grid.Row="3" Text="victory.exe" Style="{StaticResource Rotulo}"/>
+                  <TextBlock Grid.Row="3" Text="darner.exe" Style="{StaticResource Rotulo}"/>
                   <StackPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <RadioButton x:Name="ModoCompilar" GroupName="ModoExe" Content="Compilar no PC" Style="{StaticResource SegP}" IsChecked="True"
-                                 ToolTip="Compila o victory.exe na sua máquina: precisa de Git, Rust e Visual Studio C++ (cerca de 8 GB no C:)"/>
+                                 ToolTip="Compila o darner.exe na sua máquina: precisa de Git, Rust e Visual Studio C++ (cerca de 8 GB no C:)"/>
                     <RadioButton x:Name="ModoPronto" GroupName="ModoExe" Content="Pronto (baixar)" Style="{StaticResource SegP}"
-                                 ToolTip="victory.exe da versão oficial, compilado pelo GitHub Actions do ajcorrea/Victory-NVIDIA (SHA-256 conferido). Sem Git, Rust ou Visual Studio."/>
+                                 ToolTip="darner.exe da versão oficial, compilado pelo GitHub Actions do ajcorrea/Victory-NVIDIA (SHA-256 conferido). Sem Git, Rust ou Visual Studio."/>
                   </StackPanel>
                   <TextBlock Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2" x:Name="ProntoInfo" FontSize="11" Foreground="{StaticResource Suave}"
                              VerticalAlignment="Top" TextTrimming="CharacterEllipsis"/>
                   <CheckBox Grid.Row="5" Grid.Column="1" x:Name="Preload" Content="Preparar shaders (evita travadas)" Style="{StaticResource Caixa}"
-                            VerticalAlignment="Center" ToolTip="victory.exe preload: 30 min ou mais na 1ª vez"/>
+                            VerticalAlignment="Center" ToolTip="darner.exe preload: 30 min ou mais na 1ª vez"/>
                   <Button Grid.Row="6" Grid.Column="1" x:Name="BtnVerificar" Content="Verificar arquivos" Style="{StaticResource Botao}"
                           HorizontalAlignment="Left" VerticalAlignment="Center" Padding="10,3" FontSize="11"
                           ToolTip="Confere os arquivos do jogo com um dump que funciona (SHA-256): básica ou completa"/>
@@ -440,7 +442,7 @@ function Detectar-PC {
               </StackPanel>
               <Button Grid.Row="2" x:Name="BtnInstalar" Content="Instalar" Style="{StaticResource Primario}" Margin="0,12,0,0"/>
             </Grid>
-            <!-- aba Opções do jogo (as mesmas do F1, gravadas em victory-settings.txt) -->
+            <!-- aba Opções do jogo (as mesmas do F1, gravadas em darner-settings.txt) -->
             <Grid x:Name="PainelJogo" Visibility="Hidden">
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
               <StackPanel>
@@ -457,7 +459,7 @@ function Detectar-PC {
                 <StackPanel x:Name="Opcoes"/>
               </StackPanel>
               <Grid Grid.Row="2" Margin="0,12,0,0">
-                <TextBlock x:Name="OpcNota" Foreground="{StaticResource Suave}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,200,0" ToolTip="Arquivo: victory-settings.txt na pasta da instalação; o menu F1 lê e grava o mesmo."/>
+                <TextBlock x:Name="OpcNota" Foreground="{StaticResource Suave}" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,200,0" ToolTip="Arquivo: darner-settings.txt na pasta da instalação; o menu F1 lê e grava o mesmo."/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                   <Button x:Name="BtnPadrao" Content="Sugerido" Style="{StaticResource Botao}" Margin="0,0,8,0" ToolTip="Voltar ao perfil sugerido para a sua placa"/>
                   <Button x:Name="BtnSalvar" Content="Salvar opções" Style="{StaticResource Primario}" FontSize="13" Padding="14,6"/>
@@ -467,7 +469,7 @@ function Detectar-PC {
             <!-- aba Builds experimentais (pré-releases victory-exp-<commit>) -->
             <Grid x:Name="PainelExp" Visibility="Hidden">
               <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-              <TextBlock Text="victory.exe já compilado pelo GitHub Actions: não precisa de Rust nem de Visual Studio." Foreground="{StaticResource Suave}"
+              <TextBlock Text="darner.exe já compilado pelo GitHub Actions: não precisa de Rust nem de Visual Studio." Foreground="{StaticResource Suave}"
                          FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
               <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="330" VerticalAlignment="Top">
                 <StackPanel x:Name="ListaExp"/>
@@ -477,7 +479,7 @@ function Detectar-PC {
                            ToolTip="Experimental: não é a versão oficial e não tem assinatura digital. Os arquivos NVIDIA/AMD e o preload continuam no seu PC."/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                   <Button x:Name="BtnExpVoltar" Content="Voltar à oficial" Style="{StaticResource Botao}" Padding="10,4" FontSize="12" Margin="0,0,6,0" Visibility="Collapsed"
-                          ToolTip="Coloca de volta o victory.exe oficial guardado (victory-oficial.exe)"/>
+                          ToolTip="Coloca de volta o darner.exe oficial guardado (darner-oficial.exe)"/>
                   <Button x:Name="BtnExpAtualizar" Content="Atualizar lista" Style="{StaticResource Botao}" Padding="10,4" FontSize="12"/>
                 </StackPanel>
               </Grid>
@@ -517,7 +519,7 @@ function Detectar-PC {
             </StackPanel>
             <StackPanel Grid.Column="1" Margin="0,0,8,0">
               <TextBlock x:Name="InstExe" FontSize="15" FontWeight="SemiBold" Text="—"/>
-              <TextBlock x:Name="InstExeSub" Foreground="{StaticResource Suave}" FontSize="11" Text="victory.exe compilado"/>
+              <TextBlock x:Name="InstExeSub" Foreground="{StaticResource Suave}" FontSize="11" Text="darner.exe compilado"/>
             </StackPanel>
             <StackPanel Grid.Column="2">
               <TextBlock x:Name="InstArq" FontSize="15" FontWeight="SemiBold" Text="—"/>
@@ -528,7 +530,7 @@ function Detectar-PC {
               <TextBlock x:Name="CacheShadersMb" Foreground="{StaticResource Suave}" FontSize="11" Text="shaders traduzidos"/>
             </StackPanel>
             <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,8,0" x:Name="PipesBox"
-                        ToolTip="Pipelines prontos para o victory.exe desta pasta (o driver guarda por caminho do programa)">
+                        ToolTip="Pipelines prontos para o darner.exe desta pasta (o driver guarda por caminho do programa)">
               <TextBlock x:Name="CachePipes" FontSize="15" FontWeight="SemiBold" Text="—"/>
               <TextBlock x:Name="CachePipesData" Foreground="{StaticResource Suave}" FontSize="11" Text="pipelines prontos"/>
             </StackPanel>
@@ -673,16 +675,16 @@ if ($pc.Build -lt 22000) {
 function Mostrar-DX($agility, [bool]$compilado) {
     if ($pc.Build -ge 22000) {
         $ui.PcDx.Text = '12 · Shader Model 6.6+'; $ui.PcDx.Foreground = Pincel '#57C891'
-        $ui.PcDx.ToolTip = 'O Direct3D 12 do Windows 11 já tem o Shader Model 6.6 que o VIctory precisa.'
+        $ui.PcDx.ToolTip = 'O Direct3D 12 do Windows 11 já tem o Shader Model 6.6 que o Darner precisa.'
     } elseif ($agility) {
         $ui.PcDx.Text = "12 · Agility SDK $agility"; $ui.PcDx.Foreground = Pincel '#57C891'
-        $ui.PcDx.ToolTip = 'Usando o Direct3D 12 da Microsoft na pasta do victory.exe (target\release\D3D12): Shader Model 6.6 liberado.'
+        $ui.PcDx.ToolTip = 'Usando o Direct3D 12 da Microsoft na pasta do darner.exe (target\release\D3D12): Shader Model 6.6 liberado.'
     } elseif ($compilado) {
         $ui.PcDx.Text = '12 · SM 6.5 · falta o Agility SDK'; $ui.PcDx.Foreground = Pincel '#E5484D'
-        $ui.PcDx.ToolTip = 'O victory.exe está compilado mas sem o Direct3D 12 da Microsoft ao lado: no Windows 10 o jogo não abre. Clique em Atualizar e compilar para baixar.'
+        $ui.PcDx.ToolTip = 'O darner.exe está compilado mas sem o Direct3D 12 da Microsoft ao lado: no Windows 10 o jogo não abre. Clique em Atualizar e compilar para baixar.'
     } else {
         $ui.PcDx.Text = '12 · SM 6.5 · será atualizado'; $ui.PcDx.Foreground = Pincel '#F2A93B'
-        $ui.PcDx.ToolTip = 'O DirectX 12 do Windows 10 vai até o Shader Model 6.5 e o VIctory precisa do 6.6. A instalação baixa o Direct3D 12 da Microsoft (Agility SDK, ~22 MB) e coloca ao lado do victory.exe, sem mexer no Windows.'
+        $ui.PcDx.ToolTip = 'O DirectX 12 do Windows 10 vai até o Shader Model 6.5 e o Darner precisa do 6.6. A instalação baixa o Direct3D 12 da Microsoft (Agility SDK, ~22 MB) e coloca ao lado do darner.exe, sem mexer no Windows.'
     }
 }
 Mostrar-DX $null $false
@@ -734,14 +736,14 @@ $definicoes = @(
     @{ G = 'Memória de vídeo' }
     @{ C = @(
         @{ K = 'VICTORY_POOL_SMALL'; L = 'Texturas compactas'; On = '1'; Off = '0'; D = '0'
-           T = 'Texturas de até 64 KB ocupam só o que precisam (padrão do VIctory desde 29/11). Numa 3060 Ti 8 GB: ~1 GB a menos de VRAM. Se o jogo fechar com erro da placa, desmarque.' }
+           T = 'Texturas de até 64 KB ocupam só o que precisam (padrão do Darner desde 29/11). Numa 3060 Ti 8 GB: ~1 GB a menos de VRAM. Se o jogo fechar com erro da placa, desmarque.' }
         @{ K = 'VICTORY_SLOT_EVICT_PERCENT'; L = 'Liberar mais cedo'; On = '75'; Off = ''; D = ''
            X = @{ VICTORY_SLOT_EVICT_LOW_PERCENT = '60'; VICTORY_SLOT_EVICT_MB = '512' }
            T = 'Começa a tirar texturas paradas da placa em 75% do orçamento (padrão 85%), até 60%, 512 MB por vez.' }
         @{ K = 'VICTORY_LEVELS_ON_DEMAND'; L = 'Níveis sob demanda'; On = 'auto'; Off = '0'; D = 'auto'
-           T = 'Só os níveis da textura que o jogo usa recebem memória (o VIctory liga sozinho em placas de até 8 GB). Na 3060 Ti 8 GB as texturas passaram a ir inteiras para a placa (6x mais envio, VRAM cheia): desmarcado volta a enviar só os níveis vistos.' }
+           T = 'Só os níveis da textura que o jogo usa recebem memória (o Darner liga sozinho em placas de até 8 GB). Na 3060 Ti 8 GB as texturas passaram a ir inteiras para a placa (6x mais envio, VRAM cheia): desmarcado volta a enviar só os níveis vistos.' }
         @{ K = 'VICTORY_LIBRARY_KEEP_MB'; L = 'Manter todos os pipelines'; On = '0'; Off = ''; D = '0'
-           T = 'O VIctory reduz a biblioteca de pipelines aos da última sessão quando passa de 1 GB, e o resto volta a ser criado jogando (engasgos). Marcado, ela fica inteira (~1,2 GB no disco).' }
+           T = 'O Darner reduz a biblioteca de pipelines aos da última sessão quando passa de 1 GB, e o resto volta a ser criado jogando (engasgos). Marcado, ela fica inteira (~1,2 GB no disco).' }
         @{ K = 'VICTORY_POOL_STATS'; L = 'Estatísticas no log'; On = '1'; Off = ''; D = ''
            T = 'Diagnóstico: grava no log como os blocos de textura estão ocupados. Custa um pouco de CPU.' }
     ) }
@@ -906,7 +908,7 @@ function Ver-FaixaMem($m, [string]$dest) {
     $dispensou = Test-Path -LiteralPath (Join-Path $dest '.instalador-memoria-dispensada')
     $oito = $pc.VramGB -gt 0 -and $pc.VramGB -le 8
     $ui.FaixaMem.Visibility = $(if ($oito -and $falta.Count -and -not $dispensou) { 'Visible' } else { 'Collapsed' })
-    $ui.FaixaMem.ToolTip = 'Liga: texturas compactas, liberar mais cedo, manter todos os pipelines. Desliga: níveis sob demanda (na 3060 Ti 8 GB subiam a VRAM de ~6,2 para ~7,4 GB). Grava o victory-settings.txt.'
+    $ui.FaixaMem.ToolTip = 'Liga: texturas compactas, liberar mais cedo, manter todos os pipelines. Desliga: níveis sob demanda (na 3060 Ti 8 GB subiam a VRAM de ~6,2 para ~7,4 GB). Grava o darner-settings.txt.'
 }
 # O script de jogo do VIctory: scripts\play-nvidia.ps1 (desde a v2026.11.30.03) ou play-foxhound.ps1 (antes).
 function Tem-ScriptJogo($dest) {
@@ -916,7 +918,7 @@ function Tem-ScriptJogo($dest) {
 function Escrever-Jogar($dest, $exe) {
     $l = @(
         '# Criado pelo instalador AJCorrea (github.com/ajcorrea/Victory-NVIDIA).',
-        '# As opções do jogo ficam em victory-settings.txt (menu F1 ou aba Opções do jogo do instalador).',
+        '# As opções do jogo ficam em darner-settings.txt (menu F1 ou aba Opções do jogo do instalador).',
         "`$ErrorActionPreference = 'Continue'",
         'Set-Location $PSScriptRoot',
         "`$s = Join-Path `$PSScriptRoot 'scripts\play-nvidia.ps1'",
@@ -939,7 +941,7 @@ function Reparar-Jogar($dest) {
     try { Escrever-Jogar $dest ($m.Groups[1].Value -replace "''", "'"); return $true } catch { return $false }
 }
 function Salvar-Opcoes {
-    $dest = Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA'
+    $dest = Pasta-Proj $ui.TxtPasta.Text.Trim().Trim('"')
     if (-not (Tem-ScriptJogo $dest)) {
         $ui.OpcNota.Text = 'Sem instalação: grava ao instalar.'; return $false
     }
@@ -965,11 +967,13 @@ $ui.BtnMemAplicar.Add_Click({
 })
 $ui.BtnMemDepois.Add_Click({
     $ui.FaixaMem.Visibility = 'Collapsed'
-    $dest = Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA'
+    $dest = Pasta-Proj $ui.TxtPasta.Text.Trim().Trim('"')
     try { [IO.File]::WriteAllText((Join-Path $dest '.instalador-memoria-dispensada'), (Get-Date -Format s)) } catch {}
 })
 Aplicar-Sugestao
 $ui.Preload.IsChecked = $true
+# pasta padrão: C:\Victory de quem já instalou antes do Darner; senão C:\Darner
+if (-not $Pasta) { $Pasta = if (Test-Path -LiteralPath 'C:\Victory\VIctory-NVIDIA') { 'C:\Victory' } else { 'C:\Darner' } }
 $ui.TxtPasta.Text = $Pasta
 $ui.TxtJogo.Text = $Jogo
 $ui.Status.Text = 'Confira o perfil sugerido e clique em Instalar.'
@@ -1036,6 +1040,20 @@ $varredura = {
 
     # cache compartilhado (todas as instalações): pode levar alguns segundos
     $base = Join-Path (Pasta-Dados) 'cache'
+    # Nada mudou desde a última leitura (exe, pipelines, shaders, cache do driver)? Usa a de antes: contar
+    # 200 mil arquivos e rodar o "warm --limit 0" a cada 5 minutos pesava na CPU, no disco e na memória.
+    $marcas = @("$dest")
+    if ($res.Exe) { $marcas += (Get-Item $exe).LastWriteTimeUtc.Ticks }
+    foreach ($a in @(Get-ChildItem (Join-Path $base 'pipelines') -File -ErrorAction SilentlyContinue)) { $marcas += "$($a.Name):$($a.Length):$($a.LastWriteTimeUtc.Ticks)" }
+    foreach ($dd in (Join-Path $base 'shaders'), (Join-Path $env:LOCALAPPDATA 'NVIDIA\DXCache')) {
+        $gi = Get-Item -LiteralPath $dd -ErrorAction SilentlyContinue; if ($gi) { $marcas += $gi.LastWriteTimeUtc.Ticks }
+    }
+    $assin = $marcas -join '|'
+    if ($R.CacheAssin -eq $assin -and $R.CacheRes) {
+        foreach ($k in $R.CacheRes.Keys) { $res[$k] = $R.CacheRes[$k] }
+        if ($R.Gen -eq $geracao) { $R.Res = $res; $R.Done = $true }
+        return
+    }
     $sh = Tam (Join-Path $base 'shaders'); $res.ShN = $sh[0]; $res.ShB = $sh[1]
     $res.DxB = (Tam (Join-Path $env:LOCALAPPDATA 'NVIDIA\DXCache'))[1]
     $wd = Join-Path $base 'pipelines\warm-done.txt'
@@ -1065,6 +1083,9 @@ $varredura = {
             }
         } catch {}
     }
+    $guarda = @{}
+    foreach ($k in 'ShN', 'ShB', 'DxB', 'PipesData', 'Pipes', 'Conhecidos', 'Placa', 'Ruins', 'Faltam') { if ($res.ContainsKey($k)) { $guarda[$k] = $res[$k] } }
+    $R.CacheRes = $guarda; $R.CacheAssin = $assin
     if ($R.Gen -eq $geracao) { $R.Res = $res; $R.Done = $true }
 }
 # versão nova? (compara o commit local com o main do Darner no Codeberg), em paralelo
@@ -1126,13 +1147,24 @@ $varreduraOnline = {
     if ($R.Gen -eq $geracao) { $R.Online = $o; $R.OnlineDone = $true }
 }
 $R = [hashtable]::Synchronized(@{ Done = $false; RapidoPronto = $false; OnlineDone = $false; Gen = 0; Comum = $ComumTxt })
-function Destino-Atual { Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA' }
+function Destino-Atual { Pasta-Proj $ui.TxtPasta.Text.Trim().Trim('"') }
+# As tarefas em segundo plano das varreduras: as que terminaram são fechadas na próxima, senão
+# cada atualização automática deixava um runspace aberto e a memória do instalador só crescia.
+$script:jobs = New-Object Collections.ArrayList
 function Iniciar-Job($bloco, [object[]]$args2) {
+    foreach ($t in @($script:jobs)) {
+        if ($t.H.IsCompleted) {
+            try { [void]$t.P.EndInvoke($t.H) } catch {}
+            try { $t.P.Dispose(); $t.Rs.Dispose() } catch {}
+            $script:jobs.Remove($t)
+        }
+    }
     $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
     $j = [powershell]::Create(); $j.Runspace = $rs
     [void]$j.AddScript($bloco.ToString())
     foreach ($a in $args2) { [void]$j.AddArgument($a) }
-    [void]$j.BeginInvoke()
+    $h = $j.BeginInvoke()
+    [void]$script:jobs.Add(@{ P = $j; Rs = $rs; H = $h })
 }
 $script:aplicou = @{}
 $script:modoTocado = $false
@@ -1144,13 +1176,13 @@ function Mostrar-Modo {
         $ui.ProntoInfo.Text = 'Compila na sua máquina: Git, Rust e Visual Studio C++ (cerca de 8 GB no C:).'
         $ui.ProntoInfo.Foreground = Pincel '#93A1B5'
     } elseif (-not $script:aplicou.Online -and -not ($script:silencioso -and $o)) {
-        $ui.ProntoInfo.Text = 'Procurando o victory.exe pronto' + @('.', '..', '...')[$script:giro % 3]
+        $ui.ProntoInfo.Text = 'Procurando o darner.exe pronto' + @('.', '..', '...')[$script:giro % 3]
         $ui.ProntoInfo.Foreground = Pincel '#93A1B5'
     } elseif ($o -and $o.Pronto) {
         $ui.ProntoInfo.Text = 'Oficial {0} · {1} · {2} · sem Git, Rust ou Visual Studio' -f $o.Pronto.Nome, $o.Pronto.Data.ToString('dd/MM HH:mm'), (Fmt-Bytes $o.Pronto.Bytes)
         $ui.ProntoInfo.Foreground = Pincel '#93A1B5'
     } else {
-        $ui.ProntoInfo.Text = 'Nenhum victory.exe pronto encontrado (sem internet?): use Compilar no PC.'
+        $ui.ProntoInfo.Text = 'Nenhum darner.exe pronto encontrado (sem internet?): use Compilar no PC.'
         $ui.ProntoInfo.Foreground = Pincel '#F2A93B'
     }
 }
@@ -1196,11 +1228,11 @@ function Mostrar-Aviso {
         $ui.AvisoNovo.Visibility = 'Visible'
         if (-not $S.Running) { $ui.BtnInstalar.Content = 'Migrar para Darner' }
     } elseif ($res.Git -and $usaPronto -and $res.Pronto -and [string]$res.Pronto.commit -ne $o.Pronto.Commit) {
-        $ui.AvisoTxt.Text = '{0} victory.exe pronto novo: {1} ({2}). Clique em Atualizar.' -f [char]0x2191, $o.Pronto.Nome, $o.Pronto.Data.ToString('dd/MM HH:mm')
+        $ui.AvisoTxt.Text = '{0} darner.exe pronto novo: {1} ({2}). Clique em Atualizar.' -f [char]0x2191, $o.Pronto.Nome, $o.Pronto.Data.ToString('dd/MM HH:mm')
         $ui.AvisoNovo.ToolTip = 'Versão oficial já compilada pelo GitHub Actions.'
         $ui.AvisoNovo.Visibility = 'Visible'
     } elseif ($res.Git -and $usaPronto -and $res.Pronto -and $o.Atras -ne 0) {
-        $ui.AvisoTxt.Text = '{0} O oficial tem commits novos; o victory.exe pronto sai em até 2 horas.' -f [char]0x2191
+        $ui.AvisoTxt.Text = '{0} O oficial tem commits novos; o darner.exe pronto sai em até 2 horas.' -f [char]0x2191
         $ui.AvisoNovo.ToolTip = 'Para usar agora, escolha Compilar no PC.'
         $ui.AvisoNovo.Visibility = 'Visible'
     } elseif ($res.Git -and $o -and $o.Atras -ne 0 -and -not ($usaPronto -and $res.Pronto)) {
@@ -1255,9 +1287,9 @@ $timerCache.Add_Tick({
         $ui.InstVersao.Text = if ($res.Commit) { $res.Commit } else { '—' }
         $ui.InstVersaoSub.Text = if ($res.CommitData) { "versão do código · $($res.CommitData)" } else { 'versão do código' }
         $ui.InstExe.Text = if ($res.Exe) { $res.ExeData.ToString('dd/MM HH:mm') } else { '—' }
-        $ui.InstExeSub.Text = if ($res.Exe) { "victory.exe · $(Fmt-Bytes $res.ExeB)" } else { 'victory.exe compilado' }
+        $ui.InstExeSub.Text = if ($res.Exe) { "darner.exe · $(Fmt-Bytes $res.ExeB)" } else { 'darner.exe compilado' }
         $expUso = Exp-Instalada
-        if ($expUso -and $res.Exe) { $ui.InstExeSub.Text = "victory.exe · exp. $($expUso.nome)"; $ui.InstExeSub.Foreground = Pincel '#F2A93B' }
+        if ($expUso -and $res.Exe) { $ui.InstExeSub.Text = "darner.exe · exp. $($expUso.nome)"; $ui.InstExeSub.Foreground = Pincel '#F2A93B' }
         else { $ui.InstExeSub.Foreground = Pincel '#93A1B5' }
         $ui.InstArq.Text = if ($res.Git) { ('{0}  /  {1}' -f $(if ($res.Nvidia) { 'DLSS ✓' } else { 'DLSS —' }), $(if ($res.Amd) { 'FSR ✓' } else { 'FSR —' })) } else { '—' }
         if ($res.JogoExe -and -not $ui.TxtJogo.Text.Trim()) { $ui.TxtJogo.Text = Split-Path $res.JogoExe }
@@ -1297,7 +1329,7 @@ $timerCache.Add_Tick({
                 $ui.CachePipesData.Text = 'pipelines prontos · sem preload'; $ui.CachePipes.Foreground = Pincel '#F2A93B'
                 $ui.Preload.Content = 'Preparar shaders (evita travadas)'
             }
-            $ui.PipesBox.ToolTip = ('Prontos para este victory.exe, na {0}. O driver guarda por caminho do programa: outra pasta refaz tudo.' -f $res.Placa)
+            $ui.PipesBox.ToolTip = ('Prontos para este darner.exe, na {0}. O driver guarda por caminho do programa: outra pasta refaz tudo.' -f $res.Placa)
         } else {
             $ui.CachePipes.Text = '—'; $ui.CachePipes.Foreground = Pincel '#E9EEF5'
             $ui.CachePipesData.Text = if ($res.Exe) { 'pipelines: sem resposta' } else { 'pipelines prontos (após compilar)' }
@@ -1382,7 +1414,7 @@ $timerJogo2.Add_Tick({
         $ver = if ($jr.Versao) { "versão $($jr.Versao)" } else { 'versão desconhecida' }
         $ui.JogoInfo.Text = '{0} game_scarlett_master.exe · {1} · {2}{3}' -f [char]0x2713, $ver, (Fmt-Bytes $jr.Tamanho), $(if ($jr.Procurou) { ' · encontrado sozinho' } else { '' })
         if ($jr.Versao -and $jr.Versao -ne '1.0.2.1') {
-            $ui.JogoInfo.Text += ' · o VIctory espera a 1.0.2.1'
+            $ui.JogoInfo.Text += ' · o Darner espera a 1.0.2.1'
             $ui.JogoInfo.Foreground = Pincel '#F2A93B'
         } else { $ui.JogoInfo.Foreground = Pincel '#57C891' }
     } elseif ($jr.Procurou) {
@@ -1414,7 +1446,7 @@ function Escolher-Pasta([Windows.Controls.TextBox]$Campo, [string]$Descricao) {
     if ($Campo.Text -and (Test-Path $Campo.Text)) { $d.SelectedPath = $Campo.Text }
     if ($d.ShowDialog() -eq 'OK') { $Campo.Text = $d.SelectedPath }
 }
-$ui.BtnPasta.Add_Click({ Escolher-Pasta $ui.TxtPasta 'Onde instalar o VIctory-NVIDIA' })
+$ui.BtnPasta.Add_Click({ Escolher-Pasta $ui.TxtPasta 'Onde instalar o Darner' })
 $ui.BtnJogo.Add_Click({ Escolher-Pasta $ui.TxtJogo 'Pasta do seu dump (com game_scarlett_master.exe)' })
 $limparErro = { $ui.Erro.Visibility = 'Collapsed' }
 $ui.TxtPasta.Add_TextChanged($limparErro)
@@ -1536,7 +1568,7 @@ $worker = {
             $precisa[$u].GB += $gb; $precisa[$u].Itens += $porque
         }
         $semExe = -not (Test-Path (Caminho-Exe $C.Destino))
-        if ($C.Pronto) { Somar $C.Destino 0.5 'victory.exe pronto e código' }
+        if ($C.Pronto) { Somar $C.Destino 0.5 'darner.exe pronto e código' }
         elseif (-not $C.Exp) {
             if (-not (Msvc)) { Somar ${env:ProgramFiles(x86)} 7 'Visual Studio C++' }
             if ($semExe) { Somar $C.Destino 4 'compilação' } else { Somar $C.Destino 1 'compilação' }
@@ -1575,7 +1607,7 @@ $worker = {
 
         # 1. ferramentas
         $atual = 0
-        if ($C.Exp -or $C.Pronto) { Etapa 0 'off'; Log 'victory.exe já compilado: sem Git, Rust ou Visual Studio' 'ok' }
+        if ($C.Exp -or $C.Pronto) { Etapa 0 'off'; Log 'darner.exe já compilado: sem Git, Rust ou Visual Studio' 'ok' }
         else {
         Etapa 0 'run'
         if (Tem 'git') { Log "Git: $((git --version) -join ' ')" 'ok' } else { Instalar-Ferramenta 'Git' 'Git.Git' '' $urlGit 'git-instalador.exe' '/VERYSILENT /NORESTART /NOCANCEL /SP- /SUPPRESSMSGBOXES'; if (-not (Tem 'git')) { Falhar 'Git instalado, mas não encontrado. Abra o instalador de novo.' } }
@@ -1606,15 +1638,15 @@ $worker = {
                 $mud = git -C $dest status --porcelain --untracked-files=no
                 if ($mud) { Log 'Há arquivos alterados no repositório: o código fica como está.' 'warn' }
                 else {
-                    Log "Levando o código ao commit do victory.exe pronto ($($P.Nome))..."
+                    Log "Levando o código ao commit do darner.exe pronto ($($P.Nome))..."
                     Rodar 'git' "-C `"$dest`" fetch origin main" | Out-Null
                     if ((Rodar 'git' "-C `"$dest`" merge --ff-only $($P.Commit)") -ne 0 -and (Rodar 'git' "-C `"$dest`" checkout -f -B main $($P.Commit)") -ne 0) { Log 'Não deu para levar o código a esse commit: os scripts podem não bater com o exe.' 'warn' }
                 }
                 $novo = Join-Path $tmp "victory-$($P.Nome).exe"
-                Log ("Baixando o victory.exe pronto {0} ({1:N0} MB)..." -f $P.Nome, ($P.Bytes / 1MB))
+                Log ("Baixando o darner.exe pronto {0} ({1:N0} MB)..." -f $P.Nome, ($P.Bytes / 1MB))
                 Invoke-WebRequest -Uri $P.ExeUrl -OutFile $novo -UseBasicParsing -TimeoutSec 600
-                if ((Get-FileHash $novo -Algorithm SHA256).Hash -ne $P.ExeHash.ToUpper()) { Falhar 'o victory.exe baixado não confere com o SHA-256 publicado.' }
-                Log 'SHA-256 do victory.exe conferido' 'ok'
+                if ((Get-FileHash $novo -Algorithm SHA256).Hash -ne $P.ExeHash.ToUpper()) { Falhar 'o darner.exe baixado não confere com o SHA-256 publicado.' }
+                Log 'SHA-256 do darner.exe conferido' 'ok'
                 New-Item -ItemType Directory -Force (Split-Path $exe) | Out-Null
                 if (Test-Path $exe) {
                     $velho = "$exe.trocar"
@@ -1632,8 +1664,8 @@ $worker = {
                 $ext = Join-Path $tmp "pronto-$($P.Nome)"
                 if (Test-Path $ext) { Remove-Item $ext -Recurse -Force }
                 Expand-Archive -Path $zip -DestinationPath $ext -Force
-                if ((Get-FileHash (Caminho-Exe $ext) -Algorithm SHA256).Hash -ne $P.ExeHash.ToUpper()) { Falhar 'o victory.exe do pacote não confere com o SHA-256 publicado.' }
-                Log 'SHA-256 do pacote e do victory.exe conferidos' 'ok'
+                if ((Get-FileHash (Caminho-Exe $ext) -Algorithm SHA256).Hash -ne $P.ExeHash.ToUpper()) { Falhar 'o exe do pacote não confere com o SHA-256 publicado.' }
+                Log 'SHA-256 do pacote e do darner.exe conferidos' 'ok'
                 New-Item -ItemType Directory -Force $dest | Out-Null
                 # por cima: o que é seu (victory-settings.txt, nvidia-sdk, amd-sdk, D3D12, jogar.*) não vem no zip e fica
                 Copy-Item -Path (Join-Path $ext '*') -Destination $dest -Recurse -Force
@@ -1641,7 +1673,7 @@ $worker = {
             }
             [IO.File]::WriteAllText($marcaPronto, $P.Json)
             if (Test-Path (Join-Path $dest 'build-exp.json')) { Remove-Item (Join-Path $dest 'build-exp.json') -Force }
-            Log "Versão do código: $($P.Nome) (victory.exe pronto, oficial)" 'ok'
+            Log "Versão do código: $($P.Nome) (darner.exe pronto, oficial)" 'ok'
         } elseif ($C.Exp) {
             # a build experimental troca só o victory.exe da instalação oficial: código, arquivos e preload ficam
             if (-not ((Test-Path (Join-Path $dest '.git')) -or (Test-Path $marcaPronto)) -or -not (Test-Path (Caminho-Exe $dest))) {
@@ -1726,27 +1758,27 @@ $worker = {
             $tmp = Join-Path $env:TEMP 'Instalador-VIctory-exp'
             New-Item -ItemType Directory -Force $tmp | Out-Null
             $novo = Join-Path $tmp "victory-$($E.Nome).exe"
-            Log "Baixando o victory.exe da build experimental $($E.Nome) (~11 MB)..."
+            Log "Baixando o darner.exe da build experimental $($E.Nome) (~11 MB)..."
             Invoke-WebRequest -Uri $E.ExeUrl -OutFile $novo -UseBasicParsing
-            if ((Get-FileHash $novo -Algorithm SHA256).Hash -ne $E.ExeHash.ToUpper()) { Falhar 'o victory.exe baixado não confere com o SHA-256 da build.' }
-            Log 'SHA-256 do victory.exe conferido' 'ok'
+            if ((Get-FileHash $novo -Algorithm SHA256).Hash -ne $E.ExeHash.ToUpper()) { Falhar 'o darner.exe baixado não confere com o SHA-256 da build.' }
+            Log 'SHA-256 do darner.exe conferido' 'ok'
             # guarda o oficial uma vez (enquanto ele está no lugar), para o "Voltar à oficial"
-            if (-not (Test-Path $marca)) { Copy-Item $exe $copiaOficial -Force; Log 'victory.exe oficial guardado em target\release\victory-oficial.exe' 'ok' }
+            if (-not (Test-Path $marca)) { Copy-Item $exe $copiaOficial -Force; Log 'darner.exe oficial guardado em target\release\darner-oficial.exe' 'ok' }
             $velho = "$exe.trocar"
             if (Test-Path $velho) { Remove-Item $velho -Force }
             Rename-Item $exe (Split-Path $velho -Leaf)
             try { Copy-Item $novo $exe -Force } catch { Rename-Item $velho (Split-Path $exe -Leaf); throw }
             Remove-Item $velho -Force -ErrorAction SilentlyContinue
             [IO.File]::WriteAllText($marca, $E.Json)
-            Log "victory.exe trocado pela build experimental $($E.Nome): compilação pulada" 'ok'
+            Log "darner.exe trocado pela build experimental $($E.Nome): compilação pulada" 'ok'
         } else {
             if (Test-Path $marca) {
                 # havia uma build experimental: sem o exe, o cargo refaz o oficial
                 Remove-Item $exe -Force -ErrorAction SilentlyContinue
                 Remove-Item $marca -Force
-                Log 'Voltando à versão oficial: o victory.exe experimental será substituído pela compilação.' 'warn'
+                Log 'Voltando à versão oficial: o darner.exe experimental será substituído pela compilação.' 'warn'
             }
-            if (Test-Path $marcaPronto) { Remove-Item $marcaPronto -Force; Log 'O victory.exe pronto será substituído pelo compilado no PC.' }
+            if (Test-Path $marcaPronto) { Remove-Item $marcaPronto -Force; Log 'O darner.exe pronto será substituído pelo compilado no PC.' }
             Log "Compilando o $(Split-Path $exe -Leaf) (a primeira vez leva alguns minutos)..."
             $cod = Rodar 'cargo' "build --release --locked -p $(Nome-Projeto $dest)" $dest
             if ($cod -ne 0 -or -not (Test-Path $exe)) { Falhar "a compilação falhou (código $cod). Veja o log acima." }
@@ -1758,13 +1790,13 @@ $worker = {
         if ($C.Build -lt 22000) {
             $d3d = Join-Path $dest 'target\release\D3D12\D3D12Core.dll'
             $script = Join-Path $dest 'scripts\get-d3d12.ps1'
-            if (Test-Path $d3d) { Log 'Direct3D 12 da Microsoft (Agility SDK) já está ao lado do victory.exe' 'ok' }
+            if (Test-Path $d3d) { Log 'Direct3D 12 da Microsoft (Agility SDK) já está ao lado do darner.exe' 'ok' }
             elseif (Test-Path $script) {
                 Log 'Windows 10: baixando o Direct3D 12 da Microsoft (Agility SDK, ~22 MB, nuget.org)...'
                 Rodar 'powershell' "-NoProfile -ExecutionPolicy Bypass -File `"$script`"" | Out-Null
                 if (Test-Path $d3d) { Log 'Direct3D 12 da Microsoft instalado em target\release\D3D12' 'ok' }
                 else { Log 'Não foi possível baixar o Direct3D 12 da Microsoft: no Windows 10 o jogo não abre sem ele.' 'warn' }
-            } else { Log 'Esta versão do VIctory não tem o scripts\get-d3d12.ps1: atualize o código para rodar no Windows 10.' 'warn' }
+            } else { Log 'Esta versão do Darner não tem o scripts\get-d3d12.ps1: atualize o código para rodar no Windows 10.' 'warn' }
         }
         Etapa 3 $(if ($C.Pronto) { 'off' } else { 'ok' }); $S.Progress += $C.Pesos[3]
 
@@ -1779,7 +1811,7 @@ $worker = {
             if ([string]$C.Opcoes -match '(?m)^VICTORY_LIBRARY_KEEP_MB=(.*?)\s*$' -and $Matches[1]) { $env:VICTORY_LIBRARY_KEEP_MB = $Matches[1] }
             $cod = Rodar $exe "preload --all `"$($C.Jogo)`"" $dest
             if ($cod -ne 0 -and (($script:saida -join ' ') -match "unexpected argument|unknown (option|argument)|found argument '--all'")) {
-                Log 'Este victory.exe não conhece o --all (versão antiga): preload normal.' 'warn'
+                Log 'Este darner.exe não conhece o --all (versão antiga): preload normal.' 'warn'
                 $cod = Rodar $exe "preload `"$($C.Jogo)`"" $dest
             }
             # o que a saída do preload diz
@@ -1839,13 +1871,13 @@ $logArquivo = $null
 
 function Validar {
     $p = $ui.TxtPasta.Text.Trim().Trim('"')
-    if (-not $p -or -not [IO.Path]::IsPathRooted($p)) { return 'Escolha a pasta de instalação (caminho completo, ex.: C:\VIctory).' }
+    if (-not $p -or -not [IO.Path]::IsPathRooted($p)) { return 'Escolha a pasta de instalação (caminho completo, ex.: C:\Darner).' }
     $j = $ui.TxtJogo.Text.Trim().Trim('"')
     if ($j) {
         if (-not (Test-Path (Join-Path $j 'game_scarlett_master.exe'))) { return 'Não achei game_scarlett_master.exe nessa pasta do jogo.' }
-        $destino = [IO.Path]::GetFullPath((Join-Path $p 'VIctory-NVIDIA')).TrimEnd('\') + '\'
+        $destino = [IO.Path]::GetFullPath((Pasta-Proj $p)).TrimEnd('\') + '\'
         if (([IO.Path]::GetFullPath($j).TrimEnd('\') + '\').StartsWith($destino, [StringComparison]::OrdinalIgnoreCase)) {
-            return 'A pasta do jogo não pode ficar dentro da pasta do VIctory-NVIDIA.'
+            return 'A pasta do jogo não pode ficar dentro da pasta do Darner.'
         }
     }
     return $null
@@ -1860,7 +1892,7 @@ function Iniciar-Instalacao($exp) {
     $frames = Valor-Opcao 'VICTORY_MENU_FRAMEGEN'
     $tipoFg = Valor-Opcao 'VICTORY_MENU_FG_TYPE'
     $fg = if ($frames -eq '0') { 'off' } elseif ($tipoFg -eq 'dlss' -or ($tipoFg -eq 'auto' -and $pc.Serie -ge 40)) { 'dlss' } else { 'fsr' }
-    $oficial = Join-Path $p 'VIctory-NVIDIA'
+    $oficial = Pasta-Proj $p
     $destino = $oficial
     if (-not $exp -and (Exp-Instalada)) {
         $r = [Windows.MessageBox]::Show('A build experimental está em uso nesta pasta. Compilar volta para a versão oficial. Continuar?', 'AJCorrea · Instalador', 'YesNo', 'Question')
@@ -1870,8 +1902,8 @@ function Iniciar-Instalacao($exp) {
     $infoPronto = $null
     if (-not $exp -and $ui.ModoPronto.IsChecked) {
         $o = $script:resOnline
-        if (-not $script:aplicou.Online) { $ui.Erro.Text = 'Ainda procurando o victory.exe pronto: espere a linha abaixo de "victory.exe" mostrar a versão.'; $ui.Erro.Visibility = 'Visible'; return }
-        if (-not ($o -and $o.Pronto)) { $ui.Erro.Text = 'Nenhum victory.exe pronto encontrado. Confira a internet ou escolha Compilar no PC.'; $ui.Erro.Visibility = 'Visible'; return }
+        if (-not $script:aplicou.Online) { $ui.Erro.Text = 'Ainda procurando o darner.exe pronto: espere a linha abaixo de "darner.exe" mostrar a versão.'; $ui.Erro.Visibility = 'Visible'; return }
+        if (-not ($o -and $o.Pronto)) { $ui.Erro.Text = 'Nenhum darner.exe pronto encontrado. Confira a internet ou escolha Compilar no PC.'; $ui.Erro.Visibility = 'Visible'; return }
         $infoPronto = $o.Pronto
     }
     if ($exp) {
@@ -1880,7 +1912,7 @@ function Iniciar-Instalacao($exp) {
             Nome = $b.nome; Base = ([string]$b.base).Substring(0, 7); BaseInteira = [string]$b.base; ExeHash = [string]$b.exe_sha256
             ExeUrl = $(if ($exp.Arquivos['darner.exe']) { $exp.Arquivos['darner.exe'] } else { $exp.Arquivos['victory.exe'] }); Json = ($b | ConvertTo-Json -Depth 4)
         }
-        if (-not $infoExp.ExeUrl -or $infoExp.ExeHash.Length -ne 64) { $ui.ExpStatus.Text = 'Esta build está sem o victory.exe ou o SHA-256.'; return }
+        if (-not $infoExp.ExeUrl -or $infoExp.ExeHash.Length -ne 64) { $ui.ExpStatus.Text = 'Esta build está sem o darner.exe ou o SHA-256.'; return }
         $ui.AbaInst.IsChecked = $true
     }
     $S.Config = @{
@@ -2008,7 +2040,7 @@ function Mostrar-Exp {
     $inst = Exp-Instalada
     if (-not $X.Ok) { $ui.ExpStatus.Text = "Não foi possível ler as builds no GitHub: $($X.Erro)"; return }
     if (-not $X.Itens -or $X.Itens.Count -eq 0) { $ui.ExpStatus.Text = 'Nenhuma build experimental publicada ainda.'; return }
-    $ui.ExpStatus.Text = if ($inst) { "Em uso: $($inst.nome). Oficial guardado." } else { 'Troca só o victory.exe; o oficial fica guardado.' }
+    $ui.ExpStatus.Text = if ($inst) { "Em uso: $($inst.nome). Oficial guardado." } else { 'Troca só o darner.exe; o oficial fica guardado.' }
     $ui.BtnExpVoltar.Visibility = $(if ($inst) { 'Visible' } else { 'Collapsed' })
     $primeira = $true
     foreach ($it in $X.Itens) {
@@ -2315,7 +2347,7 @@ $ui.BtnSalvarLog.Add_Click({
     if ($pIni -and (Test-Path -LiteralPath $pIni)) { $d.InitialDirectory = $pIni }
     if (-not $d.ShowDialog($win)) { return }
     $cab = @(
-        "Instalador VIctory-NVIDIA v$AppVersao ($AppBuild, $Modo) - $(Get-Date -Format 'dd/MM/yyyy HH:mm')",
+        "Instalador Darner v$AppVersao ($AppBuild, $Modo) - $(Get-Date -Format 'dd/MM/yyyy HH:mm')",
         "PC: $($pc.Gpu) $($pc.VramGB) GB | $($pc.Cpu) | $($pc.RamGB) GB | $($pc.Windows)",
         "Pasta: $($ui.TxtPasta.Text) | Jogo: $($ui.TxtJogo.Text)",
         ('-' * 80), ''
@@ -2499,6 +2531,7 @@ function Jogo-Aberto { [bool](Get-Process -Name 'victory', 'darner' -ErrorAction
 $ui.BtnRefresh.Add_MouseLeftButtonUp({
     if ($S.Running) { return }
     if (Jogo-Aberto) { $ui.Status.Text = 'Feche o jogo para atualizar os números.'; $ui.Status.Foreground = Pincel '#93A1B5'; return }
+    $R.CacheAssin = $null   # o ↻ lê tudo de novo
     Varrer-Pasta -Silencioso
     if (-not $timerInst.IsEnabled) { Verificar-Instalador }
 })
