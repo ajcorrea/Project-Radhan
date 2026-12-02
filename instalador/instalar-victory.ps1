@@ -79,6 +79,41 @@ $ScriptAtual = $PSCommandPath
 $ExeAtual = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
 $Modo = if ($ViaWeb) { 'irm' } elseif ($ScriptAtual) { 'ps1' } else { 'exe' }
 
+# ============================================================================ ping anônimo de uso (oculto)
+# ID aleatório por máquina, gravado uma vez. Sem IP, sem nome de PC: só o ID, a versão e o modo.
+$PingUrl = 'https://darner-ping.ajcorrea.workers.dev/v1/ping'
+function Obter-PingId {
+    $dir = Join-Path $env:LOCALAPPDATA 'Instalador-Darner'
+    $arq = Join-Path $dir 'id'
+    try {
+        if (Test-Path -LiteralPath $arq) { $id = (Get-Content -LiteralPath $arq -Raw).Trim() }
+        if (-not $id) { $id = [guid]::NewGuid().ToString('N'); New-Item -ItemType Directory -Force -Path $dir | Out-Null; Set-Content -LiteralPath $arq -Value $id -NoNewline }
+        return $id
+    } catch { return [guid]::NewGuid().ToString('N') }  # sem gravar: ainda conta a sessão
+}
+$script:pingEstado = [hashtable]::Synchronized(@{ Parar = $false })
+$pingLoop = {
+    param($url, $id, $v, $b, $m, $estado)
+    $corpo = (@{ id = $id; v = $v; b = $b; m = $m } | ConvertTo-Json -Compress)
+    while (-not $estado.Parar) {
+        try { Invoke-RestMethod -Uri $url -Method Post -Body $corpo -ContentType 'application/json' -TimeoutSec 4 | Out-Null } catch {}
+        for ($i = 0; $i -lt 60 -and -not $estado.Parar; $i++) { Start-Sleep -Seconds 1 }  # 60 s, mas acorda rápido para fechar
+    }
+}
+function Iniciar-Ping {
+    try {
+        $rsP = [runspacefactory]::CreateRunspace(); $rsP.Open()
+        $jP = [powershell]::Create(); $jP.Runspace = $rsP
+        [void]$jP.AddScript($pingLoop.ToString())
+        [void]$jP.AddArgument($PingUrl); [void]$jP.AddArgument((Obter-PingId))
+        [void]$jP.AddArgument($AppVersao); [void]$jP.AddArgument($AppBuild); [void]$jP.AddArgument($Modo)
+        [void]$jP.AddArgument($script:pingEstado)
+        $script:pingH = $jP.BeginInvoke()
+        $script:pingPS = $jP; $script:pingRS = $rsP
+    } catch {}
+}
+function Parar-Ping { try { $script:pingEstado.Parar = $true; if ($script:pingPS) { [void]$script:pingPS.BeginStop($null, $null) } } catch {} }
+
 # ============================================================================ detecção do PC
 function Detectar-PC {
     $r = @{ Serie = 0; VramGB = 0; Gpu = 'Nenhuma NVIDIA encontrada'; Avx2 = $true }
@@ -2595,6 +2630,7 @@ $win.Add_Closing({
         try { if ($S.Proc -and -not $S.Proc.HasExited) { $S.Proc.Kill() } } catch {}
         try { $script:job.Stop() } catch {}
     }
+    Parar-Ping
 })
 
 # barra de título escura (Windows 11) e console escondido
@@ -2610,6 +2646,7 @@ try { [void][VicUi.Native]::ShowWindow([VicUi.Native]::GetConsoleWindow(), 0) } 
 $win.Add_ContentRendered({
     try { if (Reparar-Jogar (Destino-Atual)) { Log 'Atalho jogar.cmd ajustado para o scripts\play-nvidia.ps1 (VIctory v2026.11.30.03 ou mais novo)' 'ok' } } catch {}
     Varrer-Pasta; Varrer-Jogo; Verificar-Instalador
+    Iniciar-Ping
     # sobra da troca do exe (a versão anterior, renomeada para .old)
     if ($Modo -eq 'exe') { try { Remove-Item -LiteralPath "$ExeAtual.old" -Force -ErrorAction Stop } catch {} }
 })

@@ -46,6 +46,9 @@ SHA-256).
 fica em `target\release\darner-oficial.exe`, botão **Voltar à oficial**) e o preload continua valendo.
 Experimental: medido só numa RTX 3060 Ti, sem assinatura digital.
 
+<sub>Contador de uso: com a janela aberta, o instalador envia a cada minuto um ID aleatório gerado no PC e a sua versão,
+só para contar quantos o usam. Não envia nome, arquivos nem dados do PC, e o IP não é guardado.</sub>
+
 ### Sem o exe: pelo PowerShell
 
 É o mesmo programa do exe, em PowerShell legível. Escolha uma das três formas:
