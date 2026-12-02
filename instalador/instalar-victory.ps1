@@ -1042,13 +1042,17 @@ $varredura = {
     $base = Join-Path (Pasta-Dados) 'cache'
     # Nada mudou desde a última leitura (exe, pipelines, shaders, cache do driver)? Usa a de antes: contar
     # 200 mil arquivos e rodar o "warm --limit 0" a cada 5 minutos pesava na CPU, no disco e na memória.
-    $marcas = @("$dest")
-    if ($res.Exe) { $marcas += (Get-Item $exe).LastWriteTimeUtc.Ticks }
-    foreach ($a in @(Get-ChildItem (Join-Path $base 'pipelines') -File -ErrorAction SilentlyContinue)) { $marcas += "$($a.Name):$($a.Length):$($a.LastWriteTimeUtc.Ticks)" }
-    foreach ($dd in (Join-Path $base 'shaders'), (Join-Path $env:LOCALAPPDATA 'NVIDIA\DXCache')) {
-        $gi = Get-Item -LiteralPath $dd -ErrorAction SilentlyContinue; if ($gi) { $marcas += $gi.LastWriteTimeUtc.Ticks }
+    # Só o exe e os arquivos de pipelines (sem o .lock): o próprio "warm --limit 0" mexe na pasta de
+    # shaders e no cache do driver, e com eles na conta ele rodava de novo a cada leitura.
+    function Assinatura {
+        $marcas = @("$dest")
+        if (Test-Path -LiteralPath $exe) { $marcas += (Get-Item -LiteralPath $exe).LastWriteTimeUtc.Ticks }
+        foreach ($a in @(Get-ChildItem (Join-Path $base 'pipelines') -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -ne '.lock' } | Sort-Object Name)) {
+            $marcas += "$($a.Name):$($a.Length):$($a.LastWriteTimeUtc.Ticks)"
+        }
+        $marcas -join '|'
     }
-    $assin = $marcas -join '|'
+    $assin = Assinatura
     # a última leitura fica num arquivo da pasta: abrir o instalador de novo não refaz a conta
     $arqCache = Join-Path $dest '.instalador-cache.json'
     if (-not $R.CacheRes -and -not $R.CacheLido -and (Test-Path -LiteralPath $arqCache)) {
@@ -1072,7 +1076,11 @@ $varredura = {
     # Pipelines prontos PARA ESTE victory.exe: "warm --limit 0" calcula a impressão digital
     # dele (tradutor + driver + caminho do programa + placa) e só conta, sem criar nada.
     $res.Pipes = $null
-    if ($res.Exe) {
+    # um warm de uma leitura anterior ainda rodando: não abre outro darner.exe junto
+    if ($res.Exe -and $R.WarmRodando) {
+        foreach ($k in 'Pipes', 'Conhecidos', 'Placa', 'Ruins', 'Faltam') { if ($R.CacheRes -and $R.CacheRes.ContainsKey($k)) { $res[$k] = $R.CacheRes[$k] } }
+    } elseif ($res.Exe) {
+        $R.WarmRodando = $true
         try {
             $psi = New-Object Diagnostics.ProcessStartInfo
             # o próprio exe (sem cmd no meio), para a prioridade baixa valer nele
@@ -1085,6 +1093,7 @@ $varredura = {
             try { $p.PriorityClass = 'BelowNormal' } catch {}   # só conta: não disputa a CPU com o resto do PC
             $saida = $p.StandardOutput.ReadToEndAsync(); $erros = $p.StandardError.ReadToEndAsync()
             if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch {} }
+            $R.WarmRodando = $false
             $txt = $saida.Result + "`n" + $erros.Result
             if ($txt -match '(\d+) pipelines known, (\d+) made before \(([0-9a-f]+), on ([^)]*)\), (\d+) bad; (\d+) to make') {
                 $res.Conhecidos = [int]$Matches[1]; $res.Pipes = [int]$Matches[2]
@@ -1094,13 +1103,17 @@ $varredura = {
                 $res.Conhecidos = [int]$Matches[1]; $res.Pipes = [int]$Matches[2] + [int]$Matches[5]
                 $res.Placa = $Matches[4]; $res.Ruins = [int]$Matches[6]; $res.Faltam = [int]$Matches[7]
             }
-        } catch {}
+        } catch {} finally { $R.WarmRodando = $false }
     }
     $guarda = @{}
     foreach ($k in 'ShN', 'ShB', 'DxB', 'PipesData', 'Pipes', 'Conhecidos', 'Placa', 'Ruins', 'Faltam') { if ($res.ContainsKey($k)) { $guarda[$k] = $res[$k] } }
+    $assin = Assinatura   # depois do warm: o que ele mesmo escreveu não conta como mudança
     $R.CacheRes = $guarda; $R.CacheAssin = $assin
     if (Test-Path -LiteralPath $dest) {
-        try { @{ Assin = $assin; Res = $guarda } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $arqCache -Encoding UTF8 } catch {}
+        try {
+            $gj = $guarda.Clone(); if ($gj.PipesData) { $gj.PipesData = ([datetime]$gj.PipesData).ToString('o') }
+            @{ Assin = $assin; Res = $gj } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $arqCache -Encoding UTF8
+        } catch {}
     }
     if ($R.Gen -eq $geracao) { $R.Res = $res; $R.Done = $true }
 }
