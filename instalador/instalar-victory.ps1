@@ -1,7 +1,7 @@
 ﻿<#
-  instalar-victory.ps1 - instalador gráfico do VIctory-NVIDIA (Windows PowerShell 5.1+, WPF)
+  instalar-victory.ps1 - instalador gráfico do Darner, antes VIctory-NVIDIA (Windows PowerShell 5.1+, WPF)
   AJCorrea - https://github.com/ajcorrea/Victory-NVIDIA
-  Projeto: https://github.com/trustno1-coder/VIctory-NVIDIA (GPL-3.0)
+  Projeto: https://codeberg.org/TrustNo1-Coder/Darner (GPL-3.0; antes github.com/trustno1-coder/VIctory-NVIDIA)
 
   Faz, em ordem: ferramentas (Git, Rust, C++) -> código -> arquivos NVIDIA/AMD -> compilação
   -> preload dos shaders -> jogar.cmd. Detecta a placa: RTX 20/30 já vem com FSR 3 + Series S.
@@ -40,7 +40,29 @@ Add-Type -Namespace VicUi -Name Native -MemberDefinition @'
 '@
 
 $GitHub = 'https://github.com/ajcorrea/Victory-NVIDIA'
-$Upstream = 'https://github.com/trustno1-coder/VIctory-NVIDIA'
+$Upstream = 'https://codeberg.org/TrustNo1-Coder/Darner'
+$UpstreamGit = 'https://codeberg.org/TrustNo1-Coder/Darner.git'
+$UpstreamApi = 'https://codeberg.org/api/v1/repos/TrustNo1-Coder/Darner'
+
+# O VIctory-NVIDIA virou Darner (01/12/2026): darner.exe, DARNER_, darner-settings.txt, %LOCALAPPDATA%\darner.
+# Por dentro o instalador segue com os nomes VICTORY_ das opções; o nome do projeto vem da pasta instalada.
+# Este texto também roda nas tarefas em segundo plano (varreduras e instalação), que têm o seu próprio escopo.
+$ComumTxt = @'
+function Eh-Darner([string]$d) { [bool]$d -and (Test-Path -LiteralPath (Join-Path $d 'apps\darner')) }
+function Nome-Projeto([string]$d) { if (Eh-Darner $d) { 'darner' } else { 'victory' } }
+function Caminho-Exe([string]$d) { Join-Path $d ('target\release\' + (Nome-Projeto $d) + '.exe') }
+# arquivo das opções do F1: o do Darner; numa pasta recém-migrada, o do VIctory até o primeiro salvamento
+function Arq-Opcoes([string]$d, [switch]$Gravar) {
+    $dn = Join-Path $d 'darner-settings.txt'; $vi = Join-Path $d 'victory-settings.txt'
+    if (-not (Eh-Darner $d)) { return $vi }
+    if ($Gravar -or (Test-Path -LiteralPath $dn) -or -not (Test-Path -LiteralPath $vi)) { $dn } else { $vi }
+}
+# o texto das opções (com VICTORY_) no prefixo do projeto da pasta
+function Texto-Para([string]$d, [string]$t) { if (Eh-Darner $d) { [regex]::Replace($t, '(?m)^(\s*)VICTORY_', '${1}DARNER_') } else { $t } }
+# %LOCALAPPDATA%\darner (o Darner move a pasta do VIctory na 1ª abertura e deixa um atalho no lugar)
+function Pasta-Dados { $dn = Join-Path $env:LOCALAPPDATA 'darner'; if (Test-Path -LiteralPath $dn) { $dn } else { Join-Path $env:LOCALAPPDATA 'victory' } }
+'@
+. ([scriptblock]::Create($ComumTxt))
 
 # Versão e build do instalador: o workflow do GitHub grava as duas linhas abaixo ao publicar.
 $AppVersao = '0.0.0'
@@ -88,7 +110,7 @@ function Detectar-PC {
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AJCorrea · Instalador VIctory-NVIDIA" Width="960" SizeToContent="Height"
+        Title="AJCorrea · Instalador Darner (VIctory-NVIDIA)" Width="960" SizeToContent="Height"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         Background="#19212D" Foreground="#E9EEF5"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13" UseLayoutRounding="True">
@@ -316,7 +338,7 @@ function Detectar-PC {
         </Grid>
         <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
           <TextBlock Text="AJCorrea" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="20" FontWeight="SemiBold"/>
-          <TextBlock Text="Instalador do VIctory-NVIDIA" Foreground="{StaticResource Suave}" Margin="0,1,0,0"/>
+          <TextBlock Text="Instalador do Darner (antigo VIctory-NVIDIA)" Foreground="{StaticResource Suave}" Margin="0,1,0,0"/>
         </StackPanel>
       </StackPanel>
       <TextBlock x:Name="LinkGit" HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand"
@@ -541,7 +563,7 @@ function Detectar-PC {
           <Button x:Name="BtnSalvarLog" Content="Salvar log" Style="{StaticResource Botao}" Padding="10,4" FontSize="12"
                   ToolTip="Salva o log do instalador e um resumo do último log do jogo (para enviar a quem for ajudar)"/>
           <Button x:Name="BtnLogsJogo" Content="Logs do jogo" Style="{StaticResource Botao}" Padding="10,4" FontSize="12" Margin="0,6,0,0"
-                  ToolTip="Abre a pasta dos logs do VIctory (%LOCALAPPDATA%\victory\logs)"/>
+                  ToolTip="Abre a pasta dos logs do jogo (%LOCALAPPDATA%\darner\logs)"/>
         </StackPanel>
       </Grid>
     </Border>
@@ -549,7 +571,7 @@ function Detectar-PC {
     <Grid Grid.Row="3" Margin="0,12,0,0">
       <TextBlock FontSize="11" Foreground="#6E7D92">
         <Run Text="Baseado em "/>
-        <Run x:Name="LinkUp" Text="trustno1-coder/VIctory-NVIDIA" Foreground="#93A1B5" Cursor="Hand"/>
+        <Run x:Name="LinkUp" Text="TrustNo1-Coder/Darner (Codeberg)" Foreground="#93A1B5" Cursor="Hand"/>
         <Run Text=" (GPL-3.0). Nenhum arquivo do jogo é baixado."/>
       </TextBlock>
       <TextBlock x:Name="InstVer" HorizontalAlignment="Right" FontSize="11" Foreground="#6E7D92"/>
@@ -838,7 +860,7 @@ foreach ($c in $controles.Values) {
 function Ler-Arquivo([string]$arq) {
     $m = [ordered]@{}
     if (Test-Path -LiteralPath $arq) {
-        foreach ($l in Get-Content -LiteralPath $arq) { if ($l -match '^\s*(VICTORY_[A-Z0-9_]+)\s*=(.*)$') { $m[$Matches[1]] = $Matches[2].Trim() } }
+        foreach ($l in Get-Content -LiteralPath $arq) { if ($l -match '^\s*(?:VICTORY|DARNER)_([A-Z0-9_]+)\s*=(.*)$') { $m['VICTORY_' + $Matches[1]] = $Matches[2].Trim() } }
     }
     $m
 }
@@ -858,7 +880,7 @@ function Texto-Opcoes([string]$arq) {
 }
 $script:pastaOpcoes = ''
 function Carregar-Opcoes([string]$dest) {
-    $arq = Join-Path $dest 'victory-settings.txt'
+    $arq = Arq-Opcoes $dest
     $script:pastaOpcoes = $dest
     Aplicar-Sugestao
     if (Test-Path -LiteralPath $arq) {
@@ -921,9 +943,9 @@ function Salvar-Opcoes {
     if (-not (Tem-ScriptJogo $dest)) {
         $ui.OpcNota.Text = 'Sem instalação: grava ao instalar.'; return $false
     }
-    $arq = Join-Path $dest 'victory-settings.txt'
+    $arq = Arq-Opcoes $dest -Gravar
     try {
-        [IO.File]::WriteAllText($arq, (Texto-Opcoes $arq))
+        [IO.File]::WriteAllText($arq, (Texto-Para $dest (Texto-Opcoes (Arq-Opcoes $dest))))
         $ui.OpcNota.Text = 'Salvo. Vale na próxima partida.'
         return $true
     } catch { $ui.OpcNota.Text = "Não foi possível salvar: $($_.Exception.Message)"; return $false }
@@ -962,7 +984,9 @@ function Fmt-Bytes([double]$b) {
 #   cache (local, lenta): tamanhos das pastas e "warm --limit 0"   -> cartões de shaders/pipelines
 $varredura = {
     param($R, [int]$geracao, [string]$dest)
+    . ([scriptblock]::Create($R.Comum))
     $res = @{}
+    $res.Darner = Eh-Darner $dest
     function Tam([string]$dir) {
         $n = 0; $b = 0
         if (Test-Path $dir) {
@@ -972,7 +996,7 @@ $varredura = {
     }
     # a instalação desta pasta (rápido)
     $res.Git = Test-Path (Join-Path $dest '.git')
-    $exe = Join-Path $dest 'target\release\victory.exe'
+    $exe = Caminho-Exe $dest
     $res.Exe = Test-Path $exe
     # victory.exe pronto (baixado): build-oficial.json diz de qual commit oficial ele é
     $mp = Join-Path $dest 'build-oficial.json'
@@ -1011,7 +1035,7 @@ $varredura = {
     $R.Rapido = $res.Clone(); $R.RapidoPronto = $true
 
     # cache compartilhado (todas as instalações): pode levar alguns segundos
-    $base = Join-Path $env:LOCALAPPDATA 'victory\cache'
+    $base = Join-Path (Pasta-Dados) 'cache'
     $sh = Tam (Join-Path $base 'shaders'); $res.ShN = $sh[0]; $res.ShB = $sh[1]
     $res.DxB = (Tam (Join-Path $env:LOCALAPPDATA 'NVIDIA\DXCache'))[1]
     $wd = Join-Path $base 'pipelines\warm-done.txt'
@@ -1026,7 +1050,7 @@ $varredura = {
             $psi.Arguments = "/d /s /c `"`"$exe`" warm --limit 0 2>&1`""
             $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.CreateNoWindow = $true
             $psi.WorkingDirectory = $dest
-            $psi.EnvironmentVariables['VICTORY_LOG'] = 'error'
+            $psi.EnvironmentVariables['VICTORY_LOG'] = 'error'; $psi.EnvironmentVariables['DARNER_LOG'] = 'error'
             $p = [Diagnostics.Process]::Start($psi)
             $saida = $p.StandardOutput.ReadToEndAsync()
             if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch {} }
@@ -1043,24 +1067,26 @@ $varredura = {
     }
     if ($R.Gen -eq $geracao) { $R.Res = $res; $R.Done = $true }
 }
-# versão nova no GitHub? (compara o commit local com o main do trustno1-coder), em paralelo
+# versão nova? (compara o commit local com o main do Darner no Codeberg), em paralelo
 $varreduraOnline = {
     param($R, [int]$geracao, [string]$dest)
-    $o = @{ Atras = 0; Verificou = $false }
+    . ([scriptblock]::Create($R.Comum))
+    $o = @{ Atras = 0; Verificou = $false; Migrar = $false }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $cab = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/vnd.github+json' }
-    # a versão pronta mais nova (pré-releases victory-oficial-<commit> do ajcorrea/Victory-NVIDIA)
+    # a versão pronta mais nova (pré-releases darner-oficial-<commit> do ajcorrea/Victory-NVIDIA)
     try {
         $rels = Invoke-RestMethod -Uri 'https://api.github.com/repos/ajcorrea/Victory-NVIDIA/releases?per_page=30' -Headers $cab -TimeoutSec 15
-        $rl = @($rels) | Where-Object { -not $_.draft -and $_.tag_name -like 'victory-oficial-*' } | Sort-Object { [datetime]$_.created_at } -Descending | Select-Object -First 1
+        $rl = @($rels) | Where-Object { -not $_.draft -and $_.tag_name -like 'darner-oficial-*' } | Sort-Object { [datetime]$_.created_at } -Descending | Select-Object -First 1
         if ($rl) {
             $arqs = @{}; foreach ($a in @($rl.assets)) { $arqs[$a.name] = $a.browser_download_url }
             $w = Invoke-WebRequest -Uri $arqs['build.json'] -Headers @{ 'User-Agent' = 'AJCorrea-Instalador' } -TimeoutSec 15 -UseBasicParsing
             $txt = if ($w.Content -is [byte[]]) { [Text.Encoding]::UTF8.GetString($w.Content) } else { [string]$w.Content }
             $b = $txt.TrimStart([char]0xFEFF) | ConvertFrom-Json
-            if ($b.commit -match '^[0-9a-f]{40}$' -and $b.exe_sha256 -and $arqs['victory.exe'] -and $arqs[$b.zip]) {
+            $en = if ($arqs['darner.exe']) { 'darner.exe' } else { 'victory.exe' }
+            if ($b.commit -match '^[0-9a-f]{40}$' -and $b.exe_sha256 -and $arqs[$en] -and $arqs[$b.zip]) {
                 $o.Pronto = @{ Nome = [string]$b.nome; Commit = [string]$b.commit; ExeHash = [string]$b.exe_sha256; ZipHash = [string]$b.zip_sha256
-                               ExeUrl = $arqs['victory.exe']; ZipUrl = $arqs[$b.zip]; Bytes = [int64]$b.exe_bytes
+                               ExeUrl = $arqs[$en]; ZipUrl = $arqs[$b.zip]; Bytes = [int64]$b.exe_bytes
                                Data = ([datetime]$b.data).ToLocalTime(); Json = $txt.TrimStart([char]0xFEFF) }
             }
         }
@@ -1069,30 +1095,37 @@ $varreduraOnline = {
     if ((Test-Path (Join-Path $dest '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) { $local = (git -C $dest rev-parse HEAD 2>$null) -join '' }
     elseif (Test-Path (Join-Path $dest 'build-oficial.json')) { try { $local = [string](Get-Content (Join-Path $dest 'build-oficial.json') -Raw | ConvertFrom-Json).commit } catch {} }
     if ($local) {
+        $api = 'https://codeberg.org/api/v1/repos/TrustNo1-Coder/Darner'
+        $cabCb = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/json' }
         try {
-            $cmp = Invoke-RestMethod -Uri "https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/compare/$local...main?t=$([DateTime]::UtcNow.Ticks)" -Headers $cab -TimeoutSec 10
-            $o.Atras = [int]$cmp.ahead_by
-            if ($o.Atras -gt 0) {
-                $ult = $cmp.commits[-1].commit
-                $o.NovoData = ([datetime]$ult.committer.date).ToLocalTime()
-                $o.NovoMsg = ($ult.message -split "`n")[0]
+            # os 50 commits mais novos do main: quantos vêm antes do commit desta pasta
+            # (o PowerShell 5.1 devolve a lista JSON como um item só: o ForEach-Object abre)
+            $cs = @((Invoke-RestMethod -Uri "$api/commits?sha=main&limit=50&stat=false&verification=false&files=false" -Headers $cabCb -TimeoutSec 15) | ForEach-Object { $_ })
+            $pos = -1
+            for ($k = 0; $k -lt $cs.Count; $k++) { if ([string]$cs[$k].sha -eq $local) { $pos = $k; break } }
+            if ($pos -ge 0) { $o.Atras = $pos }
+            elseif (-not (Eh-Darner $dest)) { $o.Migrar = $true; $o.Atras = -1 }
+            else { $o.Atras = -1 }
+            if ($o.Atras -ne 0 -and $cs.Count) {
+                $o.NovoData = ([datetime]$cs[0].commit.committer.date).ToLocalTime()
+                $o.NovoMsg = ([string]$cs[0].commit.message -split "`n")[0]
             }
             $o.Verificou = $true
         } catch {
-            # sem API (limite ou rede): pelo menos o commit mais novo
+            # sem API: pelo menos o commit mais novo
             if (Get-Command git -ErrorAction SilentlyContinue) {
-                $remoto = ((git ls-remote https://github.com/trustno1-coder/VIctory-NVIDIA.git refs/heads/main 2>$null) -join '') -split '\s' | Select-Object -First 1
-                if ($remoto) { $o.Verificou = $true; if ($remoto -ne $local) { $o.Atras = -1 } }
+                $remoto = ((git ls-remote https://codeberg.org/TrustNo1-Coder/Darner.git refs/heads/main 2>$null) -join '') -split '\s' | Select-Object -First 1
+                if ($remoto) { $o.Verificou = $true; if ($remoto -ne $local) { $o.Atras = -1; if (-not (Eh-Darner $dest)) { $o.Migrar = $true } } }
             }
         }
         try {
-            $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/trustno1-coder/VIctory-NVIDIA/releases/latest' -Headers $cab -TimeoutSec 10
-            $o.Release = $rel.tag_name
+            $rel = @((Invoke-RestMethod -Uri "$api/releases?limit=1" -Headers $cabCb -TimeoutSec 10) | ForEach-Object { $_ })
+            if ($rel.Count) { $o.Release = [string]$rel[0].tag_name }
         } catch {}
     }
     if ($R.Gen -eq $geracao) { $R.Online = $o; $R.OnlineDone = $true }
 }
-$R = [hashtable]::Synchronized(@{ Done = $false; RapidoPronto = $false; OnlineDone = $false; Gen = 0 })
+$R = [hashtable]::Synchronized(@{ Done = $false; RapidoPronto = $false; OnlineDone = $false; Gen = 0; Comum = $ComumTxt })
 function Destino-Atual { Join-Path $ui.TxtPasta.Text.Trim().Trim('"') 'VIctory-NVIDIA' }
 function Iniciar-Job($bloco, [object[]]$args2) {
     $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
@@ -1157,7 +1190,12 @@ function Mostrar-Aviso {
     $res = $script:resLocal; $o = $script:resOnline
     if (-not $res) { return }
     $usaPronto = $ui.ModoPronto.IsChecked -and $o -and $o.Pronto
-    if ($res.Git -and $usaPronto -and $res.Pronto -and [string]$res.Pronto.commit -ne $o.Pronto.Commit) {
+    if ($res.Git -and $o -and $o.Migrar) {
+        $ui.AvisoTxt.Text = '{0} O VIctory-NVIDIA agora é Darner (Codeberg). Clique em Migrar para Darner: opções, shaders e saves vão junto.' -f [char]0x2191
+        $ui.AvisoNovo.ToolTip = 'O repositório do GitHub saiu do ar. O código passa a vir de codeberg.org/TrustNo1-Coder/Darner; nada é apagado.'
+        $ui.AvisoNovo.Visibility = 'Visible'
+        if (-not $S.Running) { $ui.BtnInstalar.Content = 'Migrar para Darner' }
+    } elseif ($res.Git -and $usaPronto -and $res.Pronto -and [string]$res.Pronto.commit -ne $o.Pronto.Commit) {
         $ui.AvisoTxt.Text = '{0} victory.exe pronto novo: {1} ({2}). Clique em Atualizar.' -f [char]0x2191, $o.Pronto.Nome, $o.Pronto.Data.ToString('dd/MM HH:mm')
         $ui.AvisoNovo.ToolTip = 'Versão oficial já compilada pelo GitHub Actions.'
         $ui.AvisoNovo.Visibility = 'Visible'
@@ -1167,8 +1205,8 @@ function Mostrar-Aviso {
         $ui.AvisoNovo.Visibility = 'Visible'
     } elseif ($res.Git -and $o -and $o.Atras -ne 0 -and -not ($usaPronto -and $res.Pronto)) {
         $ui.AvisoTxt.Text = if ($o.Atras -gt 0) {
-            '{0} {1} commits novos no VIctory-NVIDIA (o mais novo de {2}). Clique em Atualizar e compilar.' -f [char]0x2191, $o.Atras, $o.NovoData.ToString('dd/MM HH:mm')
-        } else { '{0} Há uma versão nova no VIctory-NVIDIA. Clique em Atualizar e compilar.' -f [char]0x2191 }
+            '{0} {1} commits novos no Darner (o mais novo de {2}). Clique em Atualizar e compilar.' -f [char]0x2191, $o.Atras, $o.NovoData.ToString('dd/MM HH:mm')
+        } else { '{0} Há uma versão nova no Darner. Clique em Atualizar e compilar.' -f [char]0x2191 }
         $ui.AvisoNovo.ToolTip = if ($o.NovoMsg) { "Último commit: $($o.NovoMsg)" } else { $null }
         $ui.AvisoNovo.Visibility = 'Visible'
     } elseif ($res.Recompilar) {
@@ -1393,6 +1431,20 @@ $worker = {
     function Etapa([int]$i, [string]$st) { $S.Steps[$i] = $st }
     function Falhar([string]$t) { throw $t }
     ${function:Escrever-Jogar} = [scriptblock]::Create($S.FnJogar)
+    . ([scriptblock]::Create($S.Comum))
+    # leva um repositório do VIctory-NVIDIA (GitHub, fora do ar) ao Darner no Codeberg, sem apagar target, SDKs nem opções
+    function Migrar-Origem([string]$d) {
+        $url = (git -C $d remote get-url origin 2>$null) -join ''
+        if ($url -match 'codeberg\.org/TrustNo1-Coder/Darner') { return $false }
+        Log 'O VIctory-NVIDIA agora é Darner: trocando a origem do código para o Codeberg...'
+        if ($url) { Rodar 'git' "-C `"$d`" remote set-url origin $($S.UpGit)" | Out-Null }
+        else { Rodar 'git' "-C `"$d`" remote add origin $($S.UpGit)" | Out-Null }
+        if ((Rodar 'git' "-C `"$d`" fetch --progress origin main") -ne 0) { Falhar 'git fetch do Codeberg falhou.' }
+        if ((Rodar 'git' "-C `"$d`" checkout -f -B main origin/main") -ne 0) { Falhar 'git checkout do Darner falhou.' }
+        Rodar 'git' "-C `"$d`" branch --set-upstream-to=origin/main main" | Out-Null
+        Log 'Código migrado para o Darner (Codeberg)' 'ok'
+        return $true
+    }
     function Atualizar-Path {
         $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
                     [Environment]::GetEnvironmentVariable('Path', 'User') + ";$env:USERPROFILE\.cargo\bin"
@@ -1483,13 +1535,13 @@ $worker = {
             if (-not $precisa[$u]) { $precisa[$u] = @{ GB = 0; Itens = @() } }
             $precisa[$u].GB += $gb; $precisa[$u].Itens += $porque
         }
-        $semExe = -not (Test-Path (Join-Path $C.Destino 'target\release\victory.exe'))
+        $semExe = -not (Test-Path (Caminho-Exe $C.Destino))
         if ($C.Pronto) { Somar $C.Destino 0.5 'victory.exe pronto e código' }
         elseif (-not $C.Exp) {
             if (-not (Msvc)) { Somar ${env:ProgramFiles(x86)} 7 'Visual Studio C++' }
             if ($semExe) { Somar $C.Destino 4 'compilação' } else { Somar $C.Destino 1 'compilação' }
         }
-        $sh = Join-Path $env:LOCALAPPDATA 'victory\cache\shaders'
+        $sh = Join-Path (Pasta-Dados) 'cache\shaders'
         if ($C.Preload -and -not (Test-Path $sh)) { Somar $env:LOCALAPPDATA 6 'shaders' }
         foreach ($u in $precisa.Keys) {
             $livre = Livre-GB $u
@@ -1547,15 +1599,16 @@ $worker = {
             $P = $C.Pronto
             $tmp = Join-Path $env:TEMP 'Instalador-VIctory-pronto'
             New-Item -ItemType Directory -Force $tmp | Out-Null
-            $exe = Join-Path $dest 'target\release\victory.exe'
             if ($temGit) {
+                [void](Migrar-Origem $dest)
+                $exe = Caminho-Exe $dest
                 # pasta com git (compilada antes): leva o código ao commit do exe pronto e troca só o exe
                 $mud = git -C $dest status --porcelain --untracked-files=no
                 if ($mud) { Log 'Há arquivos alterados no repositório: o código fica como está.' 'warn' }
                 else {
                     Log "Levando o código ao commit do victory.exe pronto ($($P.Nome))..."
                     Rodar 'git' "-C `"$dest`" fetch origin main" | Out-Null
-                    if ((Rodar 'git' "-C `"$dest`" merge --ff-only $($P.Commit)") -ne 0) { Log 'Não deu para levar o código a esse commit: os scripts podem não bater com o exe.' 'warn' }
+                    if ((Rodar 'git' "-C `"$dest`" merge --ff-only $($P.Commit)") -ne 0 -and (Rodar 'git' "-C `"$dest`" checkout -f -B main $($P.Commit)") -ne 0) { Log 'Não deu para levar o código a esse commit: os scripts podem não bater com o exe.' 'warn' }
                 }
                 $novo = Join-Path $tmp "victory-$($P.Nome).exe"
                 Log ("Baixando o victory.exe pronto {0} ({1:N0} MB)..." -f $P.Nome, ($P.Bytes / 1MB))
@@ -1572,14 +1625,14 @@ $worker = {
                 } else { Copy-Item $novo $exe -Force }
             } else {
                 # sem git: o zip da versão pronta traz o código daquele commit e o exe em target\release
-                $zip = Join-Path $tmp "VIctory-oficial-$($P.Nome).zip"
-                Log "Baixando o VIctory-NVIDIA pronto $($P.Nome) (código + victory.exe)..."
+                $zip = Join-Path $tmp "pronto-$($P.Nome).zip"
+                Log "Baixando o Darner pronto $($P.Nome) (código + exe)..."
                 Invoke-WebRequest -Uri $P.ZipUrl -OutFile $zip -UseBasicParsing -TimeoutSec 900
                 if ($P.ZipHash -and (Get-FileHash $zip -Algorithm SHA256).Hash -ne $P.ZipHash.ToUpper()) { Falhar 'o pacote baixado não confere com o SHA-256 publicado.' }
-                $ext = Join-Path $tmp "VIctory-oficial-$($P.Nome)"
+                $ext = Join-Path $tmp "pronto-$($P.Nome)"
                 if (Test-Path $ext) { Remove-Item $ext -Recurse -Force }
                 Expand-Archive -Path $zip -DestinationPath $ext -Force
-                if ((Get-FileHash (Join-Path $ext 'target\release\victory.exe') -Algorithm SHA256).Hash -ne $P.ExeHash.ToUpper()) { Falhar 'o victory.exe do pacote não confere com o SHA-256 publicado.' }
+                if ((Get-FileHash (Caminho-Exe $ext) -Algorithm SHA256).Hash -ne $P.ExeHash.ToUpper()) { Falhar 'o victory.exe do pacote não confere com o SHA-256 publicado.' }
                 Log 'SHA-256 do pacote e do victory.exe conferidos' 'ok'
                 New-Item -ItemType Directory -Force $dest | Out-Null
                 # por cima: o que é seu (victory-settings.txt, nvidia-sdk, amd-sdk, D3D12, jogar.*) não vem no zip e fica
@@ -1591,7 +1644,7 @@ $worker = {
             Log "Versão do código: $($P.Nome) (victory.exe pronto, oficial)" 'ok'
         } elseif ($C.Exp) {
             # a build experimental troca só o victory.exe da instalação oficial: código, arquivos e preload ficam
-            if (-not ((Test-Path (Join-Path $dest '.git')) -or (Test-Path $marcaPronto)) -or -not (Test-Path (Join-Path $dest 'target\release\victory.exe'))) {
+            if (-not ((Test-Path (Join-Path $dest '.git')) -or (Test-Path $marcaPronto)) -or -not (Test-Path (Caminho-Exe $dest))) {
                 Falhar "instale a versão oficial primeiro (aba Instalação): a build experimental usa a mesma pasta, $dest."
             }
             $cab = if ($temGit) { (git -C $dest rev-parse HEAD 2>$null) -join '' } else { try { [string](Get-Content $marcaPronto -Raw | ConvertFrom-Json).commit } catch { '' } }
@@ -1600,22 +1653,23 @@ $worker = {
             } else { Log "Código oficial na base da build ($($C.Exp.Base))" 'ok' }
         } elseif (Test-Path (Join-Path $dest '.git')) {
             $mud = git -C $dest status --porcelain --untracked-files=no
-            if ($mud) { Log 'Há arquivos alterados no repositório: atualização pulada para não perder nada.' 'warn' }
+            if (Migrar-Origem $dest) { }
+            elseif ($mud) { Log 'Há arquivos alterados no repositório: atualização pulada para não perder nada.' 'warn' }
             else {
-                Log 'Atualizando o VIctory-NVIDIA...'
+                Log 'Atualizando o Darner...'
                 Rodar 'git' "-C `"$dest`" pull --ff-only" | Out-Null
             }
         } elseif (Test-Path $marcaPronto) {
             # instalada pelo zip (sem git) e agora vai compilar: a pasta vira um repositório, sem perder o que é seu
             Log 'Transformando a pasta (instalada pronta) num repositório git para compilar...'
             Rodar 'git' "-C `"$dest`" init -q" | Out-Null
-            Rodar 'git' "-C `"$dest`" remote add origin https://github.com/trustno1-coder/VIctory-NVIDIA.git" | Out-Null
+            Rodar 'git' "-C `"$dest`" remote add origin $($S.UpGit)" | Out-Null
             if ((Rodar 'git' "-C `"$dest`" fetch --progress origin main") -ne 0) { Falhar 'git fetch falhou.' }
             if ((Rodar 'git' "-C `"$dest`" checkout -f -B main origin/main") -ne 0) { Falhar 'git checkout falhou.' }
             Rodar 'git' "-C `"$dest`" branch --set-upstream-to=origin/main main" | Out-Null
         } else {
-            Log "Baixando o VIctory-NVIDIA em $dest..."
-            if ((Rodar 'git' "clone --progress https://github.com/trustno1-coder/VIctory-NVIDIA.git `"$dest`"") -ne 0) { Falhar 'git clone falhou.' }
+            Log "Baixando o Darner (Codeberg) em $dest..."
+            if ((Rodar 'git' "clone --progress $($S.UpGit) `"$dest`"") -ne 0) { Falhar 'git clone falhou.' }
         }
         if (-not $C.Pronto) { Log ("Versão do código: " + ((git -C $dest log -1 --format='%h %ad %s' --date=short) -join '')) 'ok' }
         Etapa 1 'ok'; $S.Progress += $C.Pesos[1]
@@ -1662,9 +1716,9 @@ $worker = {
         # 4. compilação
         $atual = 3
         if (-not $C.Pronto) { Etapa 3 'run' }
-        $exe = Join-Path $dest 'target\release\victory.exe'
+        $exe = Caminho-Exe $dest
         $marca = Join-Path $dest 'build-exp.json'
-        $copiaOficial = Join-Path $dest 'target\release\victory-oficial.exe'
+        $copiaOficial = $exe -replace '\.exe$', '-oficial.exe'
         if ($C.Pronto) {
             # victory.exe pronto já foi posto na etapa 2
         } elseif ($C.Exp) {
@@ -1693,10 +1747,10 @@ $worker = {
                 Log 'Voltando à versão oficial: o victory.exe experimental será substituído pela compilação.' 'warn'
             }
             if (Test-Path $marcaPronto) { Remove-Item $marcaPronto -Force; Log 'O victory.exe pronto será substituído pelo compilado no PC.' }
-            Log 'Compilando o victory.exe (a primeira vez leva alguns minutos)...'
-            $cod = Rodar 'cargo' 'build --release --locked -p victory' $dest
+            Log "Compilando o $(Split-Path $exe -Leaf) (a primeira vez leva alguns minutos)..."
+            $cod = Rodar 'cargo' "build --release --locked -p $(Nome-Projeto $dest)" $dest
             if ($cod -ne 0 -or -not (Test-Path $exe)) { Falhar "a compilação falhou (código $cod). Veja o log acima." }
-            Log ("victory.exe pronto ({0:N1} MB)" -f ((Get-Item $exe).Length / 1MB)) 'ok'
+            Log ("{0} pronto ({1:N1} MB)" -f (Split-Path $exe -Leaf), ((Get-Item $exe).Length / 1MB)) 'ok'
         }
         # Windows 10: o Direct3D 12 do sistema para no Shader Model 6.5 e os shaders traduzidos exigem 6.6.
         # O projeto usa então o runtime mais novo da Microsoft (Agility SDK, D3D12Core.dll) numa pasta D3D12
@@ -1733,7 +1787,7 @@ $worker = {
                 if ($l -match '(\d+) shaders in the cache, (\d+) do not translate') {
                     $tot = [int]$Matches[1]; $nao = [int]$Matches[2]
                     if ($nao -gt 1000 -or $nao -gt $tot * 0.05) {
-                        Log "$nao de $tot shaders não traduzem (o normal é ~240). Confira a versão do jogo e, se o cache de shaders veio de outro PC, apague %LOCALAPPDATA%\victory\cache\shaders e rode de novo." 'warn'
+                        Log "$nao de $tot shaders não traduzem (o normal é ~240). Confira a versão do jogo e, se o cache de shaders veio de outro PC, apague %LOCALAPPDATA%\darner\cache\shaders e rode de novo." 'warn'
                     }
                 }
                 if ($l -match '^\s*0 pipelines known') {
@@ -1750,8 +1804,9 @@ $worker = {
 
         # 6. opções e atalho
         $atual = 5; Etapa 5 'run'
-        [IO.File]::WriteAllText((Join-Path $dest 'victory-settings.txt'), $C.Opcoes)
-        Log 'Opções do jogo gravadas em victory-settings.txt (as mesmas do F1)' 'ok'
+        $arqOp = Arq-Opcoes $dest -Gravar
+        [IO.File]::WriteAllText($arqOp, (Texto-Para $dest $C.Opcoes))
+        Log "Opções do jogo gravadas em $(Split-Path $arqOp -Leaf) (as mesmas do F1)" 'ok'
         if ($C.ExeJogo) {
             Escrever-Jogar $dest $C.ExeJogo
             Log "Atalho criado: $(Join-Path $dest 'jogar.cmd')" 'ok'
@@ -1823,7 +1878,7 @@ function Iniciar-Instalacao($exp) {
         $b = $exp.Info
         $infoExp = @{
             Nome = $b.nome; Base = ([string]$b.base).Substring(0, 7); BaseInteira = [string]$b.base; ExeHash = [string]$b.exe_sha256
-            ExeUrl = $exp.Arquivos['victory.exe']; Json = ($b | ConvertTo-Json -Depth 4)
+            ExeUrl = $(if ($exp.Arquivos['darner.exe']) { $exp.Arquivos['darner.exe'] } else { $exp.Arquivos['victory.exe'] }); Json = ($b | ConvertTo-Json -Depth 4)
         }
         if (-not $infoExp.ExeUrl -or $infoExp.ExeHash.Length -ne 64) { $ui.ExpStatus.Text = 'Esta build está sem o victory.exe ou o SHA-256.'; return }
         $ui.AbaInst.IsChecked = $true
@@ -1832,7 +1887,7 @@ function Iniciar-Instalacao($exp) {
         Pasta = $p; Destino = $destino; Jogo = $j; Exp = $infoExp; Oficial = $oficial; Pronto = $infoPronto
         ExeJogo = $(if ($j) { Join-Path $j 'game_scarlett_master.exe' } else { '' })
         Fg = $fg; Dlss = (Valor-Opcao 'VICTORY_MENU_DLSS')
-        Opcoes = (Texto-Opcoes (Join-Path $destino 'victory-settings.txt'))
+        Opcoes = (Texto-Opcoes (Arq-Opcoes $destino))
         Preload = [bool]$ui.Preload.IsChecked; Serie = $pc.Serie; Build = $pc.BuildReal; Pesos = $pesos; SemWinget = (-not $pc.Winget)
     }
     $S.Done = $false; $S.Ok = $false; $S.Error = $null; $S.Progress = 0; $S.Running = $true
@@ -1849,6 +1904,7 @@ function Iniciar-Instalacao($exp) {
     $script:job = [powershell]::Create()
     $script:job.Runspace = $rs
     $S.FnJogar = ${function:Escrever-Jogar}.ToString()   # o worker roda em outro runspace
+    $S.Comum = $ComumTxt; $S.UpGit = $UpstreamGit
     [void]$script:job.AddScript($worker.ToString()).AddArgument($S)
     [void]$script:job.BeginInvoke()
     $timer.Start()
@@ -1906,7 +1962,7 @@ $listaExp = {
         $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/ajcorrea/Victory-NVIDIA/releases?per_page=30' -Headers $cab -TimeoutSec 15
         $itens = @()
         foreach ($r in @($rel)) {
-            if ($r.draft -or $r.tag_name -notlike 'victory-exp-*') { continue }
+            if ($r.draft -or $r.tag_name -notlike $X.Prefixo) { continue }
             $arqs = @{}
             foreach ($a in @($r.assets)) { $arqs[$a.name] = $a.browser_download_url }
             if (-not $arqs['build.json']) { continue }
@@ -1934,6 +1990,7 @@ function Carregar-Exp {
     $ui.ExpStatus.Text = 'Procurando builds no GitHub...'
     $ui.ListaExp.Children.Clear()
     $X.Clear(); $X.Done = $false
+    $X.Prefixo = if (Eh-Darner (Destino-Atual)) { 'darner-exp-*' } else { 'victory-exp-*' }
     $rs4 = [runspacefactory]::CreateRunspace(); $rs4.Open()
     $j4 = [powershell]::Create(); $j4.Runspace = $rs4
     [void]$j4.AddScript($listaExp.ToString()).AddArgument($X)
@@ -2013,9 +2070,9 @@ $ui.BtnExpAtualizar.Add_Click({ Carregar-Exp })
 $ui.BtnExpVoltar.Add_Click({
     if ($S.Running) { return }
     $d = Destino-Atual
-    $exe = Join-Path $d 'target\release\victory.exe'
-    $copia = Join-Path $d 'target\release\victory-oficial.exe'
-    if (-not (Test-Path -LiteralPath $copia)) { $ui.ExpStatus.Text = 'Não achei o victory-oficial.exe: use Atualizar e compilar na aba Instalação.'; return }
+    $exe = Caminho-Exe $d
+    $copia = $exe -replace '\.exe$', '-oficial.exe'
+    if (-not (Test-Path -LiteralPath $copia)) { $ui.ExpStatus.Text = 'Não achei a cópia do exe oficial: use Atualizar e compilar na aba Instalação.'; return }
     try {
         Copy-Item -LiteralPath $copia -Destination $exe -Force
         Remove-Item -LiteralPath (Join-Path $d 'build-exp.json') -Force
@@ -2189,10 +2246,10 @@ $ui.BtnVerificar.Add_Click({
 })
 
 # ---------------------------------------------------------------------------- logs do jogo (VIctory)
-$PastaLogsJogo = Join-Path $env:LOCALAPPDATA 'victory\logs'
+$PastaLogsJogo = Join-Path (Pasta-Dados) 'logs'
 function Ultimo-LogJogo {
     if (-not (Test-Path -LiteralPath $PastaLogsJogo)) { return $null }
-    Get-ChildItem -LiteralPath $PastaLogsJogo -Filter 'victory-*.log' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    Get-ChildItem -LiteralPath $PastaLogsJogo -Filter '*-nvidia-*.log' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 }
 # resumo de um log do VIctory: duração, tempo de quadro, travadas, memória, avisos e erros
 function Resumo-LogJogo($arq) {
@@ -2286,7 +2343,7 @@ $ui.BtnJogar.Add_Click({
     [void](Reparar-Jogar $d)
     if (Test-Path -LiteralPath $cmd) {
         Start-Process $cmd -WorkingDirectory $d
-        $ui.Status.Text = 'Jogo iniciado. O log fica em %LOCALAPPDATA%\victory\logs.'; $ui.Status.Foreground = Pincel '#93A1B5'
+        $ui.Status.Text = 'Jogo iniciado. O log fica em %LOCALAPPDATA%\darner\logs.'; $ui.Status.Foreground = Pincel '#93A1B5'
     } else { $ui.Status.Text = 'Não achei o jogar.cmd: clique em Instalar.'; $ui.Status.Foreground = Pincel '#EF6B61' }
 })
 
@@ -2438,7 +2495,7 @@ $ui.BtnAtuDepois.Add_Click({ $ui.FaixaInst.Visibility = 'Collapsed'; $script:avi
 # (commits novos, exe pronto) e se há instalador novo. Ao fechar o jogo, relê na hora. Nada roda
 # enquanto instala ou com o jogo aberto (o "warm --limit 0" usaria o victory.exe junto com o jogo).
 $script:jogoAberto = $false; $script:voltasAuto = 0
-function Jogo-Aberto { [bool](Get-Process -Name 'victory' -ErrorAction SilentlyContinue) }
+function Jogo-Aberto { [bool](Get-Process -Name 'victory', 'darner' -ErrorAction SilentlyContinue) }
 $ui.BtnRefresh.Add_MouseLeftButtonUp({
     if ($S.Running) { return }
     if (Jogo-Aberto) { $ui.Status.Text = 'Feche o jogo para atualizar os números.'; $ui.Status.Foreground = Pincel '#93A1B5'; return }

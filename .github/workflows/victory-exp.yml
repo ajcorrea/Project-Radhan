@@ -1,12 +1,13 @@
-# Builds experimentais do VIctory-NVIDIA (AJCorrea): compila o victory.exe da branch victory-exp
-# num Windows do GitHub e publica uma pré-release victory-exp-<commit> com:
-#   VIctory-exp-<commit>.zip  código-fonte daquele commit (GPL-3.0) + target\release\victory.exe
-#   victory.exe, build.json (o que a build tem), SHA256SUMS.txt
+# Builds experimentais do Darner (antes VIctory-NVIDIA), por AJCorrea: compila o exe de um commit de uma
+# branch deste repositório num Windows do GitHub e publica uma pré-release <projeto>-exp-<commit> com:
+#   <projeto>-exp-<commit>.zip  código-fonte daquele commit (GPL-3.0) + target\release\<projeto>.exe
+#   <projeto>.exe, build.json (o que a build tem), SHA256SUMS.txt
+# <projeto>: "projeto" do build.json (darner, o padrão, ou victory para as antigas).
 #
 # Publicar uma build: atualize victory-exp/build.json no main (commit da branch victory-exp,
 # base oficial, PRs, resultado do teste) e faça push. Se a tag já existir, só compila.
 # As pré-releases não viram "latest": o instalador e o irm continuam pegando só instalador-v*.
-name: Build experimental (victory.exe)
+name: Build experimental (darner.exe)
 
 on:
   push:
@@ -33,10 +34,13 @@ jobs:
           $b = Get-Content meta/victory-exp/build.json -Raw | ConvertFrom-Json
           if ($b.commit -notmatch '^[0-9a-f]{40}$') { throw "build.json: commit inválido '$($b.commit)'" }
           $curto = $b.commit.Substring(0, 7)
-          $tag = "victory-exp-$curto"
+          # Darner (apps/darner) ou VIctory antigo: o nome vem do build.json (projeto), padrão darner
+          $proj = if ($b.projeto) { [string]$b.projeto } else { 'darner' }
+          $tag = "$proj-exp-$curto"
           $existe = [bool](git -C meta tag --list $tag)
           "commit=$($b.commit)" >> $env:GITHUB_OUTPUT
           "curto=$curto" >> $env:GITHUB_OUTPUT
+          "proj=$proj" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "publicar=$(-not $existe)".ToLower() >> $env:GITHUB_OUTPUT
           Write-Host "Build $tag (commit $($b.commit)); tag já existe: $existe"
@@ -57,51 +61,52 @@ jobs:
         with:
           workspaces: src
 
-      - name: Compilar o victory.exe
+      - name: Compilar o exe
         shell: pwsh
         working-directory: src
-        run: cargo build --release --locked -p victory
+        run: cargo build --release --locked -p ${{ steps.info.outputs.proj }}
 
       - name: Montar os arquivos
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $curto = '${{ steps.info.outputs.curto }}'
+          $proj = '${{ steps.info.outputs.proj }}'
           New-Item -ItemType Directory -Force dist, pacote | Out-Null
           # código do commit (sem .git e target) + o exe em target\release, como numa compilação local
           Get-ChildItem src -Force | Where-Object { $_.Name -notin '.git', 'target' } | Copy-Item -Destination pacote -Recurse -Force
           New-Item -ItemType Directory -Force pacote/target/release | Out-Null
-          Copy-Item src/target/release/victory.exe pacote/target/release/
-          Copy-Item src/target/release/victory.exe dist/
-          $zip = "dist/VIctory-exp-$curto.zip"
+          Copy-Item src/target/release/$proj.exe pacote/target/release/
+          Copy-Item src/target/release/$proj.exe dist/
+          $zip = "dist/$proj-exp-$curto.zip"
           Compress-Archive -Path pacote/* -DestinationPath $zip -Force
           $b = Get-Content meta/victory-exp/build.json -Raw | ConvertFrom-Json
-          $exeHash = (Get-FileHash dist/victory.exe -Algorithm SHA256).Hash
+          $exeHash = (Get-FileHash dist/$proj.exe -Algorithm SHA256).Hash
           $info = [ordered]@{
             nome = $curto; commit = $b.commit; base = $b.base; prs = @($b.prs)
             testada = $b.testada; observacao = $b.observacao
             data = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-            build = [int]$env:GITHUB_RUN_NUMBER; zip = "VIctory-exp-$curto.zip"; exe_sha256 = $exeHash
+            build = [int]$env:GITHUB_RUN_NUMBER; zip = "$proj-exp-$curto.zip"; exe_sha256 = $exeHash
           }
           $info | ConvertTo-Json -Depth 4 | Set-Content dist/build.json -Encoding utf8
           Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object {
             '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name
           } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
-          $prs = ($b.prs | ForEach-Object { "[#$_](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/$_)" }) -join ' · '
+          $prs = ($b.prs | ForEach-Object { if ($proj -eq 'darner') { "[#$_](https://codeberg.org/TrustNo1-Coder/Darner/pulls/$_)" } else { "#$_" } }) -join ' · '
           @"
-          **Build experimental** do VIctory-NVIDIA, por AJCorrea. Não é a versão oficial.
+          **Build experimental** do Darner (antes VIctory-NVIDIA), por AJCorrea. Não é a versão oficial.
 
           | | |
           |---|---|
-          | Commit | ``$($b.commit)`` (branch ``victory-exp``) |
-          | Base oficial | [trustno1-coder/VIctory-NVIDIA ``$($b.base.Substring(0,7))``](https://github.com/trustno1-coder/VIctory-NVIDIA/commit/$($b.base)) |
+          | Commit | ``$($b.commit)``  |
+          | Base oficial | [TrustNo1-Coder/Darner ``$($b.base.Substring(0,7))``](https://codeberg.org/TrustNo1-Coder/Darner/commit/$($b.base)) |
           | PRs | $prs |
           | Testada | $($b.testada) |
-          | victory.exe (SHA-256) | ``$exeHash`` |
+          | $proj.exe (SHA-256) | ``$exeHash`` |
 
           $($b.observacao)
 
-          O ``VIctory-exp-$curto.zip`` traz o código-fonte deste commit (GPL-3.0) e o ``victory.exe`` em ``target\release``.
+          O ``$proj-exp-$curto.zip`` traz o código-fonte deste commit (GPL-3.0) e o ``$proj.exe`` em ``target\release``.
           Os arquivos da NVIDIA e da AMD não vão no pacote (licenças próprias): o instalador baixa no seu PC, como na versão oficial.
           Use pela aba **Builds experimentais** do instalador. Sem assinatura digital.
           "@ -replace '(?m)^ {10}', '' | Set-Content dist/notas.md -Encoding utf8
@@ -110,10 +115,10 @@ jobs:
       - name: Guardar o resultado
         uses: actions/upload-artifact@v4
         with:
-          name: victory-exp-${{ steps.info.outputs.curto }}
+          name: ${{ steps.info.outputs.tag }}
           path: |
-            dist/VIctory-exp-*.zip
-            dist/victory.exe
+            dist/*-exp-*.zip
+            dist/*.exe
             dist/build.json
             dist/SHA256SUMS.txt
 
@@ -128,7 +133,7 @@ jobs:
           prerelease: true
           make_latest: false
           files: |
-            dist/VIctory-exp-*.zip
-            dist/victory.exe
+            dist/*-exp-*.zip
+            dist/*.exe
             dist/build.json
             dist/SHA256SUMS.txt
