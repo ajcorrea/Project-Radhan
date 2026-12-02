@@ -1,18 +1,18 @@
 # Entenda a estrutura: projetos, builds e launchers
 
 > **Resumo rápido**
-> - **VIctory** é o *projeto*: o código que roda o jogo no PC.
-> - Uma **build** é um `victory.exe` compilado a partir desse código.
-> - O **Instalador VIctory-NVIDIA AJCorrea** é um *launcher*: instala, configura, mantém atualizado e abre o jogo para você.
+> - **VIctory (agora Darner)** é o *projeto*: o código que roda o jogo no PC.
+> - Uma **build** é um `victory.exe` (agora `darner.exe`) compilado a partir desse código.
+> - O **Instalador VIctory-NVIDIA (agora Darner) AJCorrea** é um *launcher*: instala, configura, mantém atualizado e abre o jogo para você.
 >
 > [**Baixar o instalador**](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory.exe) · ou pelo PowerShell: `irm https://raw.githubusercontent.com/ajcorrea/Victory-NVIDIA/main/instalador/web.ps1 | iex`
 
 > [!NOTE]
-> Este instalador é **independente**: não tem ligação com o projeto VIctory nem com o trustno1-coder.
+> Este instalador é **independente**: não tem ligação com o projeto VIctory (agora Darner) nem com o trustno1-coder.
 > Problemas do instalador: [abra uma issue aqui](https://github.com/ajcorrea/Victory-NVIDIA/issues).
-> Problemas do VIctory (o jogo em si): [repositório oficial](https://github.com/trustno1-coder/VIctory-NVIDIA).
+> Problemas do jogo em si: repositório oficial do VIctory (agora Darner).
 
-Como esse assunto ganhou bastante atenção, também aumentou a confusão sobre o que é cada coisa. Projetos, builds, recompilações, executáveis e launchers acabam sendo tratados como sinônimos, mas são componentes diferentes. Este texto explica, de forma simples, como essa estrutura se organiza e apresenta o **Instalador VIctory-NVIDIA AJCorrea**.
+Como esse assunto ganhou bastante atenção, também aumentou a confusão sobre o que é cada coisa. Projetos, builds, recompilações, executáveis e launchers acabam sendo tratados como sinônimos, mas são componentes diferentes. Este texto explica, de forma simples, como essa estrutura se organiza e apresenta o **Instalador VIctory-NVIDIA (agora Darner) AJCorrea**.
 
 ---
 
@@ -26,9 +26,9 @@ A partir dessa base, surgiram diferentes projetos, com implementações, recurso
 
 | | O que é | Exemplo |
 |---|---|---|
-| **Projeto** | O código que faz o jogo rodar no PC | VIctory, Belobug, DexNom, Kelvaroq, hyphennn |
-| **Build** (ou *recomp*) | Um executável compilado a partir do código de um projeto | o `victory.exe` oficial, ou a build experimental `d3d6c22` |
-| **Launcher** | A ferramenta que prepara, configura e abre tudo | Instalador VIctory-NVIDIA AJCorrea, o launcher do Pedro (Acontese) |
+| **Projeto** | O código que faz o jogo rodar no PC | VIctory (agora Darner), Belobug, DexNom, Kelvaroq, hyphennn |
+| **Build** (ou *recomp*) | Um executável compilado a partir do código de um projeto | o `victory.exe` (agora `darner.exe`) oficial, ou a build experimental `d3d6c22` |
+| **Launcher** | A ferramenta que prepara, configura e abre tudo | Instalador VIctory-NVIDIA (agora Darner) AJCorrea, o launcher do Pedro (Acontese) |
 
 ```mermaid
 flowchart LR
@@ -39,13 +39,13 @@ flowchart LR
     D --> F["Jogo rodando"]
 ```
 
-Cada projeto tem sua própria organização e forma de desenvolvimento. Alguns são fechados e não disponibilizam o código-fonte. Outros, como o VIctory, publicam seu código, permitindo que pessoas interessadas colaborem, testem, reportem problemas e contribuam. É possível acompanhar projetos e novidades pelo [Portwatch](https://portwatch-vi.xyz/).
+Cada projeto tem sua própria organização e forma de desenvolvimento. Alguns são fechados e não disponibilizam o código-fonte. Outros, como o VIctory (agora Darner), publicam seu código, permitindo que pessoas interessadas colaborem, testem, reportem problemas e contribuam. É possível acompanhar projetos e novidades pelo [Portwatch](https://portwatch-vi.xyz/).
 
-> **VIctory, Belobug, DexNom, Kelvaroq e hyphennn são nomes de projetos ou grupos, não nomes de recompilações.**
+> **VIctory (agora Darner), Belobug, DexNom, Kelvaroq e hyphennn são nomes de projetos ou grupos, não nomes de recompilações.**
 
-## 3. VIctory-NVIDIA e as formas de obter o executável
+## 3. VIctory-NVIDIA (agora Darner) e as formas de obter o executável
 
-O VIctory é um projeto que vem apresentando progresso, com uma variante voltada para placas NVIDIA conhecida como **VIctory-NVIDIA**. Existem duas formas de obter o executável:
+O VIctory (agora Darner) é um projeto que vem apresentando progresso, com uma variante voltada para placas NVIDIA conhecida como **VIctory-NVIDIA**. Existem duas formas de obter o executável:
 
 1. **Usar um binário pronto.** Prefira sempre a fonte oficial do desenvolvedor. Arquivos publicados por terceiros podem ter sido alterados e só devem ser usados quando você conhece e confia em quem os disponibilizou.
 2. **Compilar por conta própria.** Você baixa o código e compila na sua máquina, gerando o seu executável. É a alternativa que eu recomendo, porque evita depender de um binário distribuído por outra pessoa. Isso não torna qualquer código automaticamente confiável, mas reduz o risco de executar arquivos de origem desconhecida.
@@ -63,13 +63,13 @@ Um launcher é uma **ferramenta facilitadora**. Ele não é o projeto nem uma bu
 
 Cada launcher tem sua própria proposta, e launchers diferentes podem usar projetos-base ou métodos diferentes.
 
-## 5. Instalador VIctory-NVIDIA AJCorrea
+## 5. Instalador VIctory-NVIDIA (agora Darner) AJCorrea
 
-A proposta é **automatizar o máximo possível e deixar o processo simples**, inclusive para quem não quer lidar com arquivos, versões, dependências e recompilações. Ele usa o **VIctory-NVIDIA como base** e não pretende ser um novo projeto de emulação.
+A proposta é **automatizar o máximo possível e deixar o processo simples**, inclusive para quem não quer lidar com arquivos, versões, dependências e recompilações. Ele usa o **VIctory-NVIDIA (agora Darner) como base** e não pretende ser um novo projeto de emulação.
 
-### Sincronização com o VIctory
+### Sincronização com o VIctory (agora Darner)
 
-Ao abrir, o instalador compara a sua instalação com a versão mais recente do VIctory e avisa quando há novidade. Um clique em **Atualizar e compilar** baixa o código novo, recompila e refaz o preload dos shaders quando necessário.
+Ao abrir, o instalador compara a sua instalação com a versão mais recente do VIctory (agora Darner) e avisa quando há novidade. Um clique em **Atualizar e compilar** baixa o código novo, recompila e refaz o preload dos shaders quando necessário.
 
 ### Detecção de hardware e componentes
 
@@ -87,7 +87,7 @@ A ideia é que você não precise procurar DLLs, módulos ou arquivos avulsos pe
 
 ### O que diferencia este instalador
 
-- **Dinâmico:** acompanha a evolução do VIctory e avisa quando há versão nova.
+- **Dinâmico:** acompanha a evolução do VIctory (agora Darner) e avisa quando há versão nova.
 - **Automatizado:** instala Git, Rust e o compilador, baixa o código, compila e prepara os shaders.
 - **Orientado ao hardware:** detecta a placa e sugere o perfil e os componentes certos.
 - **Atento à origem dos arquivos:** busca tudo nas fontes oficiais e confere o SHA-256 dos downloads.
@@ -95,20 +95,20 @@ A ideia é que você não precise procurar DLLs, módulos ou arquivos avulsos pe
 
 ### Builds experimentais
 
-Além da versão oficial, o instalador tem a aba **Builds experimentais**, com um `victory.exe` já compilado que junta o VIctory oficial a **Pull Requests (PRs) de desempenho que ainda não foram aceitos pelo projeto**. Como o VIctory é um projeto grande, a validação oficial pode demorar. Eu testo essas mudanças no meu ambiente e, quando uma combinação funciona bem, publico como build experimental para mais gente testar.
+Além da versão oficial, o instalador tem a aba **Builds experimentais**, com um `victory.exe` (agora `darner.exe`) já compilado que junta o VIctory oficial a **Pull Requests (PRs) de desempenho que ainda não foram aceitos pelo projeto**. Como o VIctory é um projeto grande, a validação oficial pode demorar. Eu testo essas mudanças no meu ambiente e, quando uma combinação funciona bem, publico como build experimental para mais gente testar.
 
 - Cada build é identificada pelo **código do commit** (por exemplo `d3d6c22`) e mostra a base oficial, os PRs incluídos e o resultado do meu teste.
 - O código fica na branch [`victory-exp`](https://github.com/ajcorrea/Victory-NVIDIA/tree/victory-exp), e o exe é **compilado pelo GitHub Actions** e publicado com o SHA-256.
-- O instalador troca só o `victory.exe` da sua instalação. O oficial fica guardado, e o botão **Voltar à oficial** desfaz a troca.
+- O instalador troca só o `victory.exe` (agora `darner.exe`) da sua instalação. O oficial fica guardado, e o botão **Voltar à oficial** desfaz a troca.
 
 > [!WARNING]
-> **Experimental:** não é uma versão oficial do VIctory e não tem assinatura digital. Funcionar bem no meu PC não garante o mesmo no seu: hardware, drivers, sistema e configurações mudam o resultado. Nos meus testes, a diferença entre as versões foi principalmente em **travadas**; o **FPS médio ficou praticamente igual**. Essas builds são uma forma de ampliar os testes e reunir retorno da comunidade, não uma garantia de desempenho.
+> **Experimental:** não é uma versão oficial do VIctory (agora Darner) e não tem assinatura digital. Funcionar bem no meu PC não garante o mesmo no seu: hardware, drivers, sistema e configurações mudam o resultado. Nos meus testes, a diferença entre as versões foi principalmente em **travadas**; o **FPS médio ficou praticamente igual**. Essas builds são uma forma de ampliar os testes e reunir retorno da comunidade, não uma garantia de desempenho.
 
 ## 6. Outros launchers
 
 Também existem outras iniciativas, como o launcher desenvolvido pelo Pedro (Acontese), além de alternativas que podem aparecer com o tempo. Cada um tem suas próprias funcionalidades, decisões, vantagens e eventuais bugs, e a escolha é pessoal.
 
-O foco deste instalador é **uma experiência automatizada e integrada, que acompanha o VIctory e cuida da maior parte das etapas por você**.
+O foco deste instalador é **uma experiência automatizada e integrada, que acompanha o VIctory (agora Darner) e cuida da maior parte das etapas por você**.
 
 ---
 
@@ -118,7 +118,7 @@ O foco deste instalador é **uma experiência automatizada e integrada, que acom
 
 | | |
 |---|---|
-| Build | experimental `d3d6c22` (VIctory oficial `63b902f` + PRs #850, #856, #881, #891, #884) |
+| Build | experimental `d3d6c22` (VIctory (agora Darner) oficial `63b902f` + PRs #850, #856, #881, #891, #884) |
 | Perfil | Series S, DLSS Quality, FSR 3 frame generation 2x |
 
 O vídeo mostra um resultado real no meu equipamento. O desempenho pode variar conforme o hardware, os drivers, o sistema e as configurações.
@@ -144,7 +144,7 @@ Não obrigatoriamente. Na aba <b>Instalação</b>, o instalador faz tudo sozinho
 <details>
 <summary><b>Por que o preload demora tanto?</b></summary>
 
-Ele prepara de uma vez os shaders do jogo, para o jogo não travar compilando enquanto você joga. Precisa ser refeito quando o VIctory muda o tradutor de shaders ou quando o driver da NVIDIA é atualizado. Na primeira instalação, ele só prepara o que o jogo já usou: jogue alguns minutos e rode o preload de novo.
+Ele prepara de uma vez os shaders do jogo, para o jogo não travar compilando enquanto você joga. Precisa ser refeito quando o VIctory (agora Darner) muda o tradutor de shaders ou quando o driver da NVIDIA é atualizado. Na primeira instalação, ele só prepara o que o jogo já usou: jogue alguns minutos e rode o preload de novo.
 </details>
 
 <details>
@@ -161,4 +161,4 @@ Clique em <b>Salvar log</b> no instalador: o arquivo traz o log da instalação 
 
 ---
 
-<sub>Este artigo esclarece a terminologia e a estrutura geral e apresenta o Instalador VIctory-NVIDIA AJCorrea, para evitar confusões e informações incorretas na comunidade. O VIctory é distribuído sob a licença GPL-3.0 pelo seu autor.</sub>
+<sub>Este artigo esclarece a terminologia e a estrutura geral e apresenta o Instalador VIctory-NVIDIA (agora Darner) AJCorrea, para evitar confusões e informações incorretas na comunidade. O VIctory é distribuído sob a licença GPL-3.0 pelo seu autor.</sub>

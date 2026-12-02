@@ -1,9 +1,22 @@
-# VIctory-NVIDIA — guia de estudo
+# Darner (antigo VIctory-NVIDIA) — guia de estudo
+
+> [!IMPORTANT]
+> **O VIctory-NVIDIA agora se chama Darner** (01/12/2026).
+>
+> | Antes (VIctory-NVIDIA) | Agora (Darner) |
+> |---|---|
+> | `victory.exe` | `darner.exe` |
+> | variáveis `VICTORY_*` | `DARNER_*` (as antigas ainda são lidas) |
+> | `victory-settings.txt` (opções do F1) | `darner-settings.txt` |
+> | `%LOCALAPPDATA%\victory` (cache, logs, saves) | `%LOCALAPPDATA%\darner` (movida na 1ª abertura) |
+>
+> O guia abaixo foi escrito para o VIctory-NVIDIA (27/11/2026): os nomes mudaram, o funcionamento é o mesmo.
+> O instalador AJCorrea a partir da **v1.1.0** já instala o Darner e migra as instalações antigas.
 
 > [!IMPORTANT]
 > **Antes de usar, leia [Entenda a estrutura: projetos, builds e launchers](ENTENDA.md).**
 
-> Repositório: <https://github.com/trustno1-coder/VIctory-NVIDIA> (commit `29d8dbf`, 27/11/2026)
+> Repositório original do guia: `github.com/trustno1-coder/VIctory-NVIDIA` (commit `29d8dbf`, 27/11/2026)
 > Clone local: `C:\Estudo\VIctory-NVIDIA`
 > Autor do guia: Claude, para Alexandre Jeronimo Correa — 27/11/2026
 
@@ -16,10 +29,21 @@
 A versão e o build do instalador aparecem no rodapé da tela. A partir da v1.0.4, ao abrir, ele confere se saiu uma versão
 nova e oferece **Atualizar**: baixa o exe (ou o `.ps1`), confere o SHA-256 com a release, troca o arquivo e reabre.
 
-**Builds experimentais** (aba própria, a partir da v1.0.6): `victory.exe` já compilado pelo GitHub Actions a partir da
-branch [`victory-exp`](https://github.com/ajcorrea/Victory-NVIDIA/tree/victory-exp) (oficial + PRs de desempenho ainda
-não aceitos), publicado como pré-release `victory-exp-<commit>` com o código-fonte. O instalador troca só o exe da sua
-instalação (o oficial fica em `target\release\victory-oficial.exe`, botão **Voltar à oficial**) e o preload continua valendo.
+**Darner (v1.1.0+).** O instalador já baixa o código do Darner. Numa instalação antiga do
+VIctory-NVIDIA aparece o aviso **Migrar para Darner**: o instalador troca a origem do código, compila o `darner.exe` e
+converte o `victory-settings.txt` da pasta em `darner-settings.txt` (`VICTORY_` → `DARNER_`). Nada é apagado: `target`,
+arquivos da NVIDIA/AMD, opções e atalho ficam. Na 1ª abertura o próprio Darner move `%LOCALAPPDATA%\victory` (shaders e
+saves) para `%LOCALAPPDATA%\darner`. Instalações novas vão para `C:\Darner\Darner`; as antigas continuam em
+`C:\Victory\VIctory-NVIDIA` (mudar de pasta faria o driver refazer o cache de shaders).
+
+**Pronto (baixar).** `darner.exe` da versão oficial já compilado pelo GitHub Actions, sem Git, Rust ou Visual Studio:
+a cada 2 horas o workflow confere a versão oficial do Darner e publica uma pré-release `darner-oficial-<commit>` (código-fonte + exe +
+SHA-256).
+
+**Builds experimentais** (aba própria): exe compilado pelo GitHub Actions a partir de uma branch deste repositório
+(oficial + PRs de desempenho ainda não aceitos), publicado como pré-release `darner-exp-<commit>` (as antigas,
+`victory-exp-<commit>`, continuam para instalações do VIctory). O instalador troca só o exe da sua instalação (o oficial
+fica em `target\release\darner-oficial.exe`, botão **Voltar à oficial**) e o preload continua valendo.
 Experimental: medido só numa RTX 3060 Ti, sem assinatura digital.
 
 ### Sem o exe: pelo PowerShell
@@ -41,12 +65,12 @@ extraia e dê dois cliques em `Instalador.cmd`.
 ```powershell
 powershell -STA -NoProfile -ExecutionPolicy Bypass -File .\instalar-victory.ps1
 # opcional: já com as pastas
-powershell -STA -NoProfile -ExecutionPolicy Bypass -File .\instalar-victory.ps1 -Pasta C:\Victory -Jogo 'C:\MeuDump\Jogo'
+powershell -STA -NoProfile -ExecutionPolicy Bypass -File .\instalar-victory.ps1 -Pasta C:\Darner -Jogo 'C:\MeuDump\Jogo'
 ```
 
-Prepara o ambiente inteiro e compila o VIctory-NVIDIA:
+Prepara o ambiente inteiro e compila o Darner:
 - instala pelo winget o que faltar (Git, Rust e o compilador C++);
-- baixa o código do trustno1-coder;
+- baixa o código do Darner (ou o `darner.exe` pronto);
 - baixa os arquivos da NVIDIA (DLSS) e da AMD (FSR 3), conferindo a assinatura digital;
 - compila, roda o preload dos shaders e cria o `jogar.cmd`.
 
@@ -381,6 +405,28 @@ Conclusões:
 
 ---
 
+### 8.3 Darner numa RTX 3060 Ti 8 GB (01/12/2026, commit `a7d321b`)
+
+Medições dos logs (`%LOCALAPPDATA%\darner\logs`), mundo aberto, shaders com preload, mediana de cada minuto:
+
+| Configuração | GPU / frame | Frame mediano | Memória do PC usada pela placa |
+|---|---|---|---|
+| Series S, DLSS Quality (1280x720 interno), FSR 3 2x | 42–52 ms | 47,7 ms | 5,7–6,5 GB |
+| Series S, DLSS Performance (960x540), sem estimativa de luz, VRAM limitada em 6 GB | 38–52 ms | 42,2 ms | 5,8–7,5 GB |
+
+O que mudou desde o VIctory (seção 8.2):
+- **Travadas resolvidas**: a regressão da v2026.11.29.05 (fila de remapeamento, commit `2fe2d4cc`) foi achada por
+  eliminação, com builds experimentais A a F, e corrigida pelo PR #3733 (já no oficial).
+- **Agora o limite é a GPU**, e ele **não cai com a resolução**: com quase metade dos pixels o tempo ficou igual.
+  O custo está espalhado por ~230 listas (a maior, 5 ms) e parte da memória vai para a RAM do PC (5,7–7,5 GB),
+  lida pela placa pelo PCIe. Nenhuma opção de qualidade (DLSS, luz, `RESIDENCY_PRIORITY`) chegou a 33 ms.
+- **Primeira abertura de um build novo**: o Darner compila no jogo os pipelines que o preload não fez (~2.600 aqui,
+  ~1 s cada): travadas de até 12 s nos primeiros minutos. Da segunda partida em diante: zero.
+- `DARNER_VRAM_BUDGET_MB=6144` (o limite da predefinição Ultra) **piora as texturas** em 8 GB: a placa recusa
+  textura nova já em ~4,9 GB.
+
+---
+
 ## 9. Requisitos
 
 - Windows 10/11 x64, CPU com **AVX2**
@@ -599,11 +645,10 @@ Este PC **não tem** o `game_scarlett_master.exe`, e ele só pode vir de um cons
 
 ## 19. Referências
 
-- Este fork: <https://github.com/trustno1-coder/VIctory-NVIDIA>
+- Darner (o novo nome deste fork; quando o guia foi escrito, `github.com/trustno1-coder/VIctory-NVIDIA`)
 - Projeto original: <https://github.com/Marvisak/VIctory>
 - NVIDIA Streamline: <https://github.com/NVIDIA-RTX/Streamline>
 - Rust: <https://rustup.rs>
 - VS Build Tools: <https://visualstudio.microsoft.com/visual-cpp-build-tools/>
-- README original do fork: <https://github.com/trustno1-coder/VIctory-NVIDIA/blob/29d8dbf/README.md>
 - Documentos no repositório original (pasta `docs/` do trustno1-coder): `docs/architecture.md`, `docs/findings.md`, `docs/dlss.md`,
   `docs/fork-ray-tracing.md`, `docs/replay.md`, `docs/asset-policy.md`, `docs/bug-journal.md`
