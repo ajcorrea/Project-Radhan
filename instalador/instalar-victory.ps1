@@ -1049,6 +1049,17 @@ $varredura = {
         $gi = Get-Item -LiteralPath $dd -ErrorAction SilentlyContinue; if ($gi) { $marcas += $gi.LastWriteTimeUtc.Ticks }
     }
     $assin = $marcas -join '|'
+    # a última leitura fica num arquivo da pasta: abrir o instalador de novo não refaz a conta
+    $arqCache = Join-Path $dest '.instalador-cache.json'
+    if (-not $R.CacheRes -and -not $R.CacheLido -and (Test-Path -LiteralPath $arqCache)) {
+        $R.CacheLido = $true
+        try {
+            $j = Get-Content -LiteralPath $arqCache -Raw | ConvertFrom-Json
+            $h = @{}; foreach ($pr in $j.Res.PSObject.Properties) { $h[$pr.Name] = $pr.Value }
+            if ($h.PipesData) { try { $h.PipesData = [datetime]$h.PipesData } catch { $h.Remove('PipesData') } }
+            $R.CacheRes = $h; $R.CacheAssin = [string]$j.Assin
+        } catch {}
+    }
     if ($R.CacheAssin -eq $assin -and $R.CacheRes) {
         foreach ($k in $R.CacheRes.Keys) { $res[$k] = $R.CacheRes[$k] }
         if ($R.Gen -eq $geracao) { $R.Res = $res; $R.Done = $true }
@@ -1064,15 +1075,17 @@ $varredura = {
     if ($res.Exe) {
         try {
             $psi = New-Object Diagnostics.ProcessStartInfo
-            $psi.FileName = "$env:SystemRoot\System32\cmd.exe"
-            $psi.Arguments = "/d /s /c `"`"$exe`" warm --limit 0 2>&1`""
-            $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.CreateNoWindow = $true
+            # o próprio exe (sem cmd no meio), para a prioridade baixa valer nele
+            $psi.FileName = $exe
+            $psi.Arguments = 'warm --limit 0'
+            $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
             $psi.WorkingDirectory = $dest
             $psi.EnvironmentVariables['VICTORY_LOG'] = 'error'; $psi.EnvironmentVariables['DARNER_LOG'] = 'error'
             $p = [Diagnostics.Process]::Start($psi)
-            $saida = $p.StandardOutput.ReadToEndAsync()
+            try { $p.PriorityClass = 'BelowNormal' } catch {}   # só conta: não disputa a CPU com o resto do PC
+            $saida = $p.StandardOutput.ReadToEndAsync(); $erros = $p.StandardError.ReadToEndAsync()
             if (-not $p.WaitForExit(120000)) { try { $p.Kill() } catch {} }
-            $txt = $saida.Result
+            $txt = $saida.Result + "`n" + $erros.Result
             if ($txt -match '(\d+) pipelines known, (\d+) made before \(([0-9a-f]+), on ([^)]*)\), (\d+) bad; (\d+) to make') {
                 $res.Conhecidos = [int]$Matches[1]; $res.Pipes = [int]$Matches[2]
                 $res.Placa = $Matches[4]; $res.Ruins = [int]$Matches[5]; $res.Faltam = [int]$Matches[6]
@@ -1086,6 +1099,9 @@ $varredura = {
     $guarda = @{}
     foreach ($k in 'ShN', 'ShB', 'DxB', 'PipesData', 'Pipes', 'Conhecidos', 'Placa', 'Ruins', 'Faltam') { if ($res.ContainsKey($k)) { $guarda[$k] = $res[$k] } }
     $R.CacheRes = $guarda; $R.CacheAssin = $assin
+    if (Test-Path -LiteralPath $dest) {
+        try { @{ Assin = $assin; Res = $guarda } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $arqCache -Encoding UTF8 } catch {}
+    }
     if ($R.Gen -eq $geracao) { $R.Res = $res; $R.Done = $true }
 }
 # versão nova? (compara o commit local com o main do Darner no Codeberg), em paralelo
