@@ -1,9 +1,8 @@
 {
-  "commit": "b92e576bdbde2a5bc56269ec180a2e4e7dc40fcd",
-  "base": "41adb55167fa778fcaa5dc36fa18a1fa8dacd657",
-  "prs": [
-    3733
-  ],
-  "testada": "Teste F: .05 + correção do PR #3733 (fila de remapeamento do 2fe2d4cc/#2607)",
-  "observacao": "Oficial v2026.11.29.05 (41adb55) com commits desfeitos para achar a regressão das travadas em áreas novas (3060 Ti 8 GB). Mesmo tradutor: usa o mesmo preload."
+  "commit": "511989c1650e256bfca25dcef9f8ae3c12dbff75",
+  "base": "a7d321b149a42af233d7487b9656e1b61d27857b",
+  "prs": [],
+  "testada": "Janelas na VRAM em placas de 8 GB: DARNER_CARD_WINDOWS_PERCENT como linha única e espaço a partir de 6 GiB de orçamento",
+  "observacao": "Darner oficial (a7d321b) com o patch das janelas da memória do jogo na placa (3060 Ti 8 GB: 4,3 GB lidos pela PCIe). Mesmo tradutor: usa o mesmo preload.",
+  "projeto": "darner"
 }
