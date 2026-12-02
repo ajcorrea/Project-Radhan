@@ -4649,6 +4649,13 @@ impl<'a> Lower<'a> {
             return self.s.m.select(c, z, zero, m);
         }
         let m = self.s.m.bin(c, Bin::Mul, a, b);
+        // Measurement probe (`DARNER_LEGACY_MUL_PLAIN=1`; off unless `1`):
+        // the plain IEEE product, without the zero tests. Not exact (a zero
+        // times an infinity or NaN gives NaN, not +0; a zero product keeps
+        // its sign): only to measure what the tests cost on the host.
+        if legacy_mul_plain() {
+            return m;
+        }
         let zero = self.s.m.f32(0);
         let constant = self.s.m.float_k(a).or_else(|| self.s.m.float_k(b));
         match super::cost::legacy_mul_form(super::cost::on(super::cost::Rewrite::LegacyMulForms), a == b, constant) {
@@ -15187,3 +15194,10 @@ fn interp_mode(kind: Barycentric) -> Option<u8> {
 
 #[cfg(test)]
 mod tests;
+
+/// Whether [`Lower::legacy_mul`] gives the plain product (`DARNER_LEGACY_MUL_PLAIN=1`):
+/// a measurement probe, not exact.
+fn legacy_mul_plain() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("DARNER_LEGACY_MUL_PLAIN").is_some_and(|v| v == "1"))
+}
