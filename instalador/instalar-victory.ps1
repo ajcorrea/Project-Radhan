@@ -2069,9 +2069,9 @@ $listaExp = {
                 $b = $txt.TrimStart([char]0xFEFF) | ConvertFrom-Json
             } catch { continue }
             $itens += @{ Info = $b; Arquivos = $arqs; Pagina = $r.html_url; Data = ([datetime]$r.published_at).ToLocalTime() }
-            if ($itens.Count -ge 5) { break }
         }
-        $X.Itens = $itens; $X.Ok = $true
+        # a API do GitHub ordena pela data da tag: aqui, pela de publicação, a mais nova primeiro
+        $X.Itens = @($itens | Sort-Object { $_.Data } -Descending | Select-Object -First 5); $X.Ok = $true
     } catch { $X.Ok = $false; $X.Erro = $_.Exception.Message }
     $X.Done = $true
 }
