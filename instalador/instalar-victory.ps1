@@ -1,7 +1,7 @@
 ﻿<#
   instalar-victory.ps1 - instalador gráfico do Darner, antes VIctory-NVIDIA (Windows PowerShell 5.1+, WPF)
   AJCorrea - https://github.com/ajcorrea/Victory-NVIDIA
-  Projeto: https://codeberg.org/TrustNo1-Coder/Darner (GPL-3.0; antes github.com/trustno1-coder/VIctory-NVIDIA)
+  Projeto: https://codefloe.com/TrustNo1/Darner (GPL-3.0; antes codeberg.org/TrustNo1-Coder/Darner e github.com/trustno1-coder/VIctory-NVIDIA)
 
   Faz, em ordem: ferramentas (Git, Rust, C++) -> código -> arquivos NVIDIA/AMD -> compilação
   -> preload dos shaders -> jogar.cmd. Detecta a placa: RTX 20/30 já vem com FSR 3 + Series S.
@@ -40,9 +40,9 @@ Add-Type -Namespace VicUi -Name Native -MemberDefinition @'
 '@
 
 $GitHub = 'https://github.com/ajcorrea/Victory-NVIDIA'
-$Upstream = 'https://codeberg.org/TrustNo1-Coder/Darner'
-$UpstreamGit = 'https://codeberg.org/TrustNo1-Coder/Darner.git'
-$UpstreamApi = 'https://codeberg.org/api/v1/repos/TrustNo1-Coder/Darner'
+$Upstream = 'https://codefloe.com/TrustNo1/Darner'
+$UpstreamGit = 'https://codefloe.com/TrustNo1/Darner.git'
+$UpstreamApi = 'https://codefloe.com/api/v1/repos/TrustNo1/Darner'
 
 # O VIctory-NVIDIA virou Darner (01/12/2026): darner.exe, DARNER_, darner-settings.txt, %LOCALAPPDATA%\darner.
 # Por dentro o instalador segue com os nomes VICTORY_ das opções; o nome do projeto vem da pasta instalada.
@@ -608,7 +608,7 @@ function Detectar-PC {
     <Grid Grid.Row="3" Margin="0,12,0,0">
       <TextBlock FontSize="11" Foreground="#6E7D92">
         <Run Text="Baseado em "/>
-        <Run x:Name="LinkUp" Text="TrustNo1-Coder/Darner (Codeberg)" Foreground="#93A1B5" Cursor="Hand"/>
+        <Run x:Name="LinkUp" Text="TrustNo1/Darner (CodeFloe)" Foreground="#93A1B5" Cursor="Hand"/>
         <Run Text=" (GPL-3.0). Nenhum arquivo do jogo é baixado."/>
       </TextBlock>
       <TextBlock x:Name="InstVer" HorizontalAlignment="Right" FontSize="11" Foreground="#6E7D92"/>
@@ -975,46 +975,22 @@ function Reparar-Jogar($dest) {
     if (-not $m.Success) { return $false }
     try { Escrever-Jogar $dest ($m.Groups[1].Value -replace "''", "'"); return $true } catch { return $false }
 }
-# Os padrões do "darner play" (lista SETTINGS do apps\darner\src\play.rs da versão instalada).
-# O jogar.cmd inicia pelo scripts\play-nvidia.ps1, que não aplica vários deles; dois (EXACT64 e
-# SAMPLED_MARKS) entram na chave do cache de shaders: sem eles o preload não vale e o jogo compila jogando.
-function Padroes-Play([string]$d) {
-    $f = Join-Path $d 'apps\darner\src\play.rs'
-    if (-not (Test-Path -LiteralPath $f)) { return @() }
-    $m = [regex]::Match([IO.File]::ReadAllText($f), '(?s)const SETTINGS: &\[\(&str, &str\)\] = &\[(.*?)\r?\n\];')
-    if (-not $m.Success) { return @() }
-    $lista = New-Object System.Collections.Generic.List[object]
-    foreach ($l in ($m.Groups[1].Value -split "`n")) {
-        if ($l.TrimStart().StartsWith('//')) { continue }
-        foreach ($x in [regex]::Matches($l, '\("(DARNER_[A-Z0-9_]+)",\s*"([^"]*)"\)')) { $lista.Add(@($x.Groups[1].Value, $x.Groups[2].Value)) }
-    }
-    , $lista.ToArray()
-}
-# Põe no darner-settings.txt os padrões que faltam ou estão vazios; não mexe nos que têm valor
-# (escolha do usuário ou do F1) nem no ambiente, que é do menu. Devolve quantos gravou.
-function Alinhar-Padroes([string]$d) {
+# A 1.1.4 punha os padrões do "darner play" no darner-settings.txt; o Darner passou a dá-los ao
+# play-nvidia.ps1 sozinho (darner play-defaults), e as linhas gravadas prendiam valores que ele muda
+# (SUBMIT_SPLIT e PRESENT_QUEUE voltaram a desligados). Tira o bloco que a 1.1.4 acrescentou.
+function Limpar-Padroes([string]$d) {
     if (-not (Eh-Darner $d)) { return 0 }
-    $pad = Padroes-Play $d
-    if (-not $pad -or $pad.Count -lt 10) { return 0 }
     $arq = Arq-Opcoes $d -Gravar
-    $linhas = New-Object System.Collections.Generic.List[string]
-    if (Test-Path -LiteralPath $arq) { foreach ($l in [IO.File]::ReadAllLines($arq)) { $linhas.Add($l) } }
-    else { $linhas.Add('# Saved by the F1 menu; applied over the play settings at every start (an empty value: unset).') }
-    $onde = @{}
-    for ($i = 0; $i -lt $linhas.Count; $i++) { if ($linhas[$i] -match '^\s*(DARNER_[A-Z0-9_]+)\s*=(.*)$') { $onde[$Matches[1]] = $i } }
-    $n = 0; $marcou = $false
-    foreach ($p in $pad) {
-        $k = $p[0]; $v = $p[1]
-        if ($k -eq 'DARNER_AMBIENT' -or $k -eq 'DARNER_AMBIENT_AIR') { continue }
-        if ($onde.ContainsKey($k)) {
-            $i = $onde[$k]
-            if ($linhas[$i] -match '^\s*DARNER_[A-Z0-9_]+\s*=\s*$') { $linhas[$i] = "$k=$v"; $n++ }
-        } else {
-            if (-not $marcou) { $linhas.Add('# Padrões do "darner play", postos pelo instalador AJCorrea: o jogo inicia igual a ele e ao preload.'); $marcou = $true }
-            $linhas.Add("$k=$v"); $onde[$k] = $linhas.Count - 1; $n++
-        }
+    if (-not (Test-Path -LiteralPath $arq)) { return 0 }
+    $linhas = [IO.File]::ReadAllLines($arq)
+    $fica = New-Object System.Collections.Generic.List[string]
+    $dentro = $false; $n = 0
+    foreach ($l in $linhas) {
+        if ($l -match '^# Padrões do "darner play"') { $dentro = $true; $n++; continue }
+        if ($dentro -and $l -match '^\s*DARNER_[A-Z0-9_]+\s*=') { $n++; continue }
+        $dentro = $false; $fica.Add($l)
     }
-    if ($n -gt 0) { [IO.File]::WriteAllText($arq, (($linhas -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding($false))) }
+    if ($n -gt 0) { [IO.File]::WriteAllText($arq, (($fica -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding($false))) }
     $n
 }
 function Salvar-Opcoes {
@@ -1194,7 +1170,7 @@ $varredura = {
     }
     if ($R.Gen -eq $geracao) { $R.Res = $res; $R.Done = $true }
 }
-# versão nova? (compara o commit local com o main do Darner no Codeberg), em paralelo
+# versão nova? (compara o commit local com o main do Darner no CodeFloe), em paralelo
 $varreduraOnline = {
     param($R, [int]$geracao, [string]$dest)
     . ([scriptblock]::Create($R.Comum))
@@ -1222,7 +1198,12 @@ $varreduraOnline = {
     if ((Test-Path (Join-Path $dest '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) { $local = (git -C $dest rev-parse HEAD 2>$null) -join '' }
     elseif (Test-Path (Join-Path $dest 'build-oficial.json')) { try { $local = [string](Get-Content (Join-Path $dest 'build-oficial.json') -Raw | ConvertFrom-Json).commit } catch {} }
     if ($local) {
-        $api = 'https://codeberg.org/api/v1/repos/TrustNo1-Coder/Darner'
+        $api = 'https://codefloe.com/api/v1/repos/TrustNo1/Darner'
+        # origem antiga (GitHub do VIctory ou Codeberg do Darner, os dois fora do ar): o Atualizar migra para o CodeFloe
+        if (Test-Path (Join-Path $dest '.git')) {
+            $origem = (git -C $dest remote get-url origin 2>$null) -join ''
+            if ($origem -notmatch 'codefloe\.com/TrustNo1/Darner') { $o.Migrar = $true }
+        }
         $cabCb = @{ 'User-Agent' = 'AJCorrea-Instalador'; 'Accept' = 'application/json' }
         try {
             # os 50 commits mais novos do main: quantos vêm antes do commit desta pasta
@@ -1241,7 +1222,7 @@ $varreduraOnline = {
         } catch {
             # sem API: pelo menos o commit mais novo
             if (Get-Command git -ErrorAction SilentlyContinue) {
-                $remoto = ((git ls-remote https://codeberg.org/TrustNo1-Coder/Darner.git refs/heads/main 2>$null) -join '') -split '\s' | Select-Object -First 1
+                $remoto = ((git ls-remote https://codefloe.com/TrustNo1/Darner.git refs/heads/main 2>$null) -join '') -split '\s' | Select-Object -First 1
                 if ($remoto) { $o.Verificou = $true; if ($remoto -ne $local) { $o.Atras = -1; if (-not (Eh-Darner $dest)) { $o.Migrar = $true } } }
             }
         }
@@ -1329,10 +1310,10 @@ function Mostrar-Aviso {
     if (-not $res) { return }
     $usaPronto = $ui.ModoPronto.IsChecked -and $o -and $o.Pronto
     if ($res.Git -and $o -and $o.Migrar) {
-        $ui.AvisoTxt.Text = '{0} O VIctory-NVIDIA agora é Darner (Codeberg). Clique em Migrar para Darner: opções, shaders e saves vão junto.' -f [char]0x2191
-        $ui.AvisoNovo.ToolTip = 'O repositório do GitHub saiu do ar. O código passa a vir de codeberg.org/TrustNo1-Coder/Darner; nada é apagado.'
+        $ui.AvisoTxt.Text = '{0} O Darner mudou de endereço (CodeFloe). Clique em Migrar: opções, shaders e saves vão junto.' -f [char]0x2191
+        $ui.AvisoNovo.ToolTip = 'O código passa a vir de codefloe.com/TrustNo1/Darner; nada é apagado.'
         $ui.AvisoNovo.Visibility = 'Visible'
-        if (-not $S.Running) { $ui.BtnInstalar.Content = 'Migrar para Darner' }
+        if (-not $S.Running) { $ui.BtnInstalar.Content = 'Migrar' }
     } elseif ($res.Git -and $usaPronto -and $res.Pronto -and [string]$res.Pronto.commit -ne $o.Pronto.Commit) {
         $ui.AvisoTxt.Text = '{0} darner.exe pronto novo: {1} ({2}). Clique em Atualizar.' -f [char]0x2191, $o.Pronto.Nome, $o.Pronto.Data.ToString('dd/MM HH:mm')
         $ui.AvisoNovo.ToolTip = 'Versão oficial já compilada pelo GitHub Actions.'
@@ -1570,17 +1551,17 @@ $worker = {
     function Falhar([string]$t) { throw $t }
     ${function:Escrever-Jogar} = [scriptblock]::Create($S.FnJogar)
     . ([scriptblock]::Create($S.Comum))
-    # leva um repositório do VIctory-NVIDIA (GitHub, fora do ar) ao Darner no Codeberg, sem apagar target, SDKs nem opções
+    # leva um repositório de origem antiga (GitHub do VIctory, Codeberg do Darner) ao Darner no CodeFloe, sem apagar target, SDKs nem opções
     function Migrar-Origem([string]$d) {
         $url = (git -C $d remote get-url origin 2>$null) -join ''
-        if ($url -match 'codeberg\.org/TrustNo1-Coder/Darner') { return $false }
-        Log 'O VIctory-NVIDIA agora é Darner: trocando a origem do código para o Codeberg...'
+        if ($url -match 'codefloe\.com/TrustNo1/Darner') { return $false }
+        Log 'O Darner mudou de endereço: trocando a origem do código para o CodeFloe...'
         if ($url) { Rodar 'git' "-C `"$d`" remote set-url origin $($S.UpGit)" | Out-Null }
         else { Rodar 'git' "-C `"$d`" remote add origin $($S.UpGit)" | Out-Null }
-        if ((Rodar 'git' "-C `"$d`" fetch --progress origin main") -ne 0) { Falhar 'git fetch do Codeberg falhou.' }
+        if ((Rodar 'git' "-C `"$d`" fetch --progress origin main") -ne 0) { Falhar 'git fetch do CodeFloe falhou.' }
         if ((Rodar 'git' "-C `"$d`" checkout -f -B main origin/main") -ne 0) { Falhar 'git checkout do Darner falhou.' }
         Rodar 'git' "-C `"$d`" branch --set-upstream-to=origin/main main" | Out-Null
-        Log 'Código migrado para o Darner (Codeberg)' 'ok'
+        Log 'Código migrado para o Darner (CodeFloe)' 'ok'
         return $true
     }
     function Atualizar-Path {
@@ -1806,7 +1787,7 @@ $worker = {
             if ((Rodar 'git' "-C `"$dest`" checkout -f -B main origin/main") -ne 0) { Falhar 'git checkout falhou.' }
             Rodar 'git' "-C `"$dest`" branch --set-upstream-to=origin/main main" | Out-Null
         } else {
-            Log "Baixando o Darner (Codeberg) em $dest..."
+            Log "Baixando o Darner (CodeFloe) em $dest..."
             if ((Rodar 'git' "clone --progress $($S.UpGit) `"$dest`"") -ne 0) { Falhar 'git clone falhou.' }
         }
         if (-not $C.Pronto) { Log ("Versão do código: " + ((git -C $dest log -1 --format='%h %ad %s' --date=short) -join '')) 'ok' }
@@ -2479,7 +2460,7 @@ $ui.BtnJogar.Add_Click({
     $d = if ($S.Config -and $S.Config.Destino) { $S.Config.Destino } else { Destino-Atual }
     $cmd = Join-Path $d 'jogar.cmd'
     [void](Reparar-Jogar $d)
-    try { [void](Alinhar-Padroes $d) } catch {}
+    try { [void](Limpar-Padroes $d) } catch {}
     if (Test-Path -LiteralPath $cmd) {
         Start-Process $cmd -WorkingDirectory $d
         $ui.Status.Text = 'Jogo iniciado. O log fica em %LOCALAPPDATA%\darner\logs.'; $ui.Status.Foreground = Pincel '#93A1B5'
@@ -2688,7 +2669,7 @@ try { [void][VicUi.Native]::ShowWindow([VicUi.Native]::GetConsoleWindow(), 0) } 
 
 $win.Add_ContentRendered({
     try { if (Reparar-Jogar (Destino-Atual)) { Log 'Atalho jogar.cmd ajustado para o scripts\play-nvidia.ps1 (VIctory v2026.11.30.03 ou mais novo)' 'ok' } } catch {}
-    try { $np = Alinhar-Padroes (Destino-Atual); if ($np -gt 0) { Log "darner-settings.txt: $np padrões do darner play postos (o jogo inicia igual ao preload)" 'ok' } } catch {}
+    try { $np = Limpar-Padroes (Destino-Atual); if ($np -gt 0) { Log "darner-settings.txt: tiradas $np linhas que a 1.1.4 pôs (o Darner já dá os padrões ao script)" 'ok' } } catch {}
     Varrer-Pasta; Varrer-Jogo; Verificar-Instalador
     Iniciar-Ping
     # sobra da troca do exe (a versão anterior, renomeada para .old)

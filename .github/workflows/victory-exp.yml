@@ -92,14 +92,14 @@ jobs:
           Get-ChildItem dist -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object {
             '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash, $_.Name
           } | Set-Content dist/SHA256SUMS.txt -Encoding ascii
-          $prs = ($b.prs | ForEach-Object { if ($proj -eq 'darner') { "[#$_](https://codeberg.org/TrustNo1-Coder/Darner/pulls/$_)" } else { "#$_" } }) -join ' · '
+          $prs = ($b.prs | ForEach-Object { if ($proj -eq 'darner') { "[#$_](https://codefloe.com/TrustNo1/Darner/pulls/$_)" } else { "#$_" } }) -join ' · '
           @"
           **Build experimental** do Darner (antes VIctory-NVIDIA), por AJCorrea. Não é a versão oficial.
 
           | | |
           |---|---|
           | Commit | ``$($b.commit)``  |
-          | Base oficial | [TrustNo1-Coder/Darner ``$($b.base.Substring(0,7))``](https://codeberg.org/TrustNo1-Coder/Darner/commit/$($b.base)) |
+          | Base oficial | [TrustNo1/Darner ``$($b.base.Substring(0,7))``](https://codefloe.com/TrustNo1/Darner/commit/$($b.base)) |
           | PRs | $prs |
           | Testada | $($b.testada) |
           | $proj.exe (SHA-256) | ``$exeHash`` |

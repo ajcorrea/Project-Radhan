@@ -1,5 +1,5 @@
 # darner.exe pronto da versão OFICIAL do Darner (antes VIctory-NVIDIA), por AJCorrea: a cada 2 horas
-# confere o main de codeberg.org/TrustNo1-Coder/Darner; se houver um commit novo, compila num Windows
+# confere o main de codefloe.com/TrustNo1/Darner; se houver um commit novo, compila num Windows
 # do GitHub e publica uma pré-release darner-oficial-<commit> com:
 #   Darner-oficial-<commit>.zip  código-fonte daquele commit (GPL-3.0) + target\release\darner.exe
 #   darner.exe, build.json (commit, data, SHA-256), SHA256SUMS.txt
@@ -30,7 +30,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $linha = (git ls-remote https://codeberg.org/TrustNo1-Coder/Darner.git refs/heads/main) -join ''
+          $linha = (git ls-remote https://codefloe.com/TrustNo1/Darner.git refs/heads/main) -join ''
           $commit = ($linha -split '\s')[0]
           if ($commit -notmatch '^[0-9a-f]{40}$') { throw "não consegui ler o main do oficial: '$linha'" }
           $curto = $commit.Substring(0, 7)
@@ -44,11 +44,11 @@ jobs:
           Write-Host "Oficial em $commit; $tag já publicada: $existe"
           exit 0
 
-      - name: Código do Darner (Codeberg)
+      - name: Código do Darner (CodeFloe)
         if: steps.info.outputs.publicar == 'true'
         shell: pwsh
         run: |
-          git clone --filter=blob:none https://codeberg.org/TrustNo1-Coder/Darner.git src
+          git clone --filter=blob:none https://codefloe.com/TrustNo1/Darner.git src
           git -C src checkout --detach ${{ steps.info.outputs.commit }}
           if ($LASTEXITCODE -ne 0) { throw 'checkout falhou' }
 
@@ -106,7 +106,7 @@ jobs:
 
           | | |
           |---|---|
-          | Commit oficial | [TrustNo1-Coder/Darner ``$curto``](https://codeberg.org/TrustNo1-Coder/Darner/commit/$commit) |
+          | Commit oficial | [TrustNo1/Darner ``$curto``](https://codefloe.com/TrustNo1/Darner/commit/$commit) |
           | Mensagem | $msg |
           | darner.exe (SHA-256) | ``$exeHash`` |
 
