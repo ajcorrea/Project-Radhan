@@ -1,13 +1,13 @@
-# Project Radhan - execucao remota (AJCorrea, github.com/ajcorrea/Victory-NVIDIA, GPL-3.0)
+# Project Radhan - execucao remota (AJCorrea, github.com/ajcorrea/Project-Radhan, GPL-3.0)
 #
-#   irm https://raw.githubusercontent.com/ajcorrea/Victory-NVIDIA/main/instalador/web.ps1 | iex
+#   irm https://raw.githubusercontent.com/ajcorrea/Project-Radhan/main/instalador/web.ps1 | iex
 #
 # Desde a v2.0 o instalador virou o launcher Project Radhan (so exe). Este script baixa o Project-Radhan.exe
 # da ultima release para %TEMP%\Project-Radhan, confere o SHA-256 com o SHA256SUMS.txt da mesma release e abre.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$base = 'https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download'
+$base = 'https://github.com/ajcorrea/Project-Radhan/releases/latest/download'
 $dir = Join-Path $env:TEMP 'Project-Radhan'
 New-Item -ItemType Directory -Force $dir | Out-Null
 Write-Host 'Baixando o Project Radhan (ultima release)...' -ForegroundColor Cyan

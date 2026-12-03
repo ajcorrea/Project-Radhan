@@ -24,7 +24,7 @@
 
 ## Project Radhan (launcher)
 
-**[⬇ Baixar o Project-Radhan.exe](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Project-Radhan.exe)** · Windows 10/11 · [todas as versões](https://github.com/ajcorrea/Victory-NVIDIA/releases)
+**[⬇ Baixar o Project-Radhan.exe](https://github.com/ajcorrea/Project-Radhan/releases/latest/download/Project-Radhan.exe)** · Windows 10/11 · [todas as versões](https://github.com/ajcorrea/Project-Radhan/releases)
 
 O instalador AJCorrea virou o **Project Radhan** (v2.0): um launcher em C#, só exe. Quem está na 1.1.x recebe a
 atualização sozinho, com as mesmas pastas.
@@ -60,7 +60,7 @@ mensagens só vão quando você envia. Não envia nome nem arquivos, e o IP não
 
 | | |
 |---|---|
-| SHA-256 | nas notas de cada [release](https://github.com/ajcorrea/Victory-NVIDIA/releases) e no `SHA256SUMS.txt` que vem junto |
+| SHA-256 | nas notas de cada [release](https://github.com/ajcorrea/Project-Radhan/releases) e no `SHA256SUMS.txt` que vem junto |
 | Feito com | C# (.NET Framework 4.8, que já vem no Windows 10/11) |
 
 ```powershell
@@ -70,7 +70,7 @@ Get-FileHash .\Project-Radhan.exe -Algorithm SHA256   # tem que dar o SHA-256 da
 > O exe **ainda não é assinado**: o SmartScreen pode mostrar "Editor desconhecido" (*Mais informações* → *Executar
 > assim mesmo*). Confira o SHA-256 antes de executar.
 
-**Distribuição.** O Project Radhan é distribuído só como executável, publicado em [Releases](https://github.com/ajcorrea/Victory-NVIDIA/releases) junto com o SHA-256.
+**Distribuição.** O Project Radhan é distribuído só como executável, publicado em [Releases](https://github.com/ajcorrea/Project-Radhan/releases) junto com o SHA-256.
 
 **Assinatura.** A assinatura de código gratuita pela [SignPath Foundation](https://signpath.org) está sendo solicitada;
 ver a [política de assinatura de código](CODE_SIGNING_POLICY.md).

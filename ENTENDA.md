@@ -5,11 +5,11 @@
 > - Uma **build** é um `victory.exe` (agora `darner.exe`) compilado a partir desse código.
 > - O **Project Radhan** (antes Instalador VIctory-NVIDIA (agora Darner) AJCorrea) é um *launcher*: instala, configura, mantém atualizado e abre o jogo para você.
 >
-> [**Baixar o Project Radhan**](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Project-Radhan.exe)
+> [**Baixar o Project Radhan**](https://github.com/ajcorrea/Project-Radhan/releases/latest/download/Project-Radhan.exe)
 
 > [!NOTE]
 > Este instalador é **independente**: não tem ligação com o projeto VIctory (agora Darner) nem com o trustno1-coder.
-> Problemas do instalador: [abra uma issue aqui](https://github.com/ajcorrea/Victory-NVIDIA/issues).
+> Problemas do instalador: [abra uma issue aqui](https://github.com/ajcorrea/Project-Radhan/issues).
 > Problemas do jogo em si: repositório oficial do VIctory (agora Darner).
 
 Como esse assunto ganhou bastante atenção, também aumentou a confusão sobre o que é cada coisa. Projetos, builds, recompilações, executáveis e launchers acabam sendo tratados como sinônimos, mas são componentes diferentes. Este texto explica, de forma simples, como essa estrutura se organiza e apresenta o **Instalador VIctory-NVIDIA (agora Darner) AJCorrea**.
@@ -98,7 +98,7 @@ A ideia é que você não precise procurar DLLs, módulos ou arquivos avulsos pe
 Além da versão oficial, o instalador tem a aba **Builds experimentais**, com um `victory.exe` (agora `darner.exe`) já compilado que junta o VIctory oficial a **Pull Requests (PRs) de desempenho que ainda não foram aceitos pelo projeto**. Como o VIctory é um projeto grande, a validação oficial pode demorar. Eu testo essas mudanças no meu ambiente e, quando uma combinação funciona bem, publico como build experimental para mais gente testar.
 
 - Cada build é identificada pelo **código do commit** (por exemplo `d3d6c22`) e mostra a base oficial, os PRs incluídos e o resultado do meu teste.
-- O código fica na branch [`victory-exp`](https://github.com/ajcorrea/Victory-NVIDIA/tree/victory-exp), e o exe é **compilado pelo GitHub Actions** e publicado com o SHA-256.
+- O código fica na branch [`victory-exp`](https://github.com/ajcorrea/Project-Radhan/tree/victory-exp), e o exe é **compilado pelo GitHub Actions** e publicado com o SHA-256.
 - O instalador troca só o `victory.exe` (agora `darner.exe`) da sua instalação. O oficial fica guardado, e o botão **Voltar à oficial** desfaz a troca.
 
 > [!WARNING]
