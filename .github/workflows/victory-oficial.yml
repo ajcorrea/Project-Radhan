@@ -4,7 +4,7 @@
 #   Darner-oficial-<commit>.zip  código-fonte daquele commit (GPL-3.0) + target\release\darner.exe
 #   darner.exe, build.json (commit, data, SHA-256), SHA256SUMS.txt
 # O instalador usa na opção "Pronto (baixar)". Nada muda no código: só a compilação.
-# As pré-releases não viram "latest" (o instalador e o irm continuam pegando só instalador-v*);
+# As pré-releases não viram "latest" (o launcher continua pegando só instalador-v*);
 # ficam as 6 mais novas.
 name: darner.exe pronto (oficial)
 

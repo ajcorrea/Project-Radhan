@@ -6,7 +6,7 @@
 #
 # Publicar uma build: atualize victory-exp/build.json no main (commit da branch victory-exp,
 # base oficial, PRs, resultado do teste) e faça push. Se a tag já existir, só compila.
-# As pré-releases não viram "latest": o instalador e o irm continuam pegando só instalador-v*.
+# As pré-releases não viram "latest": o launcher continua pegando só instalador-v*.
 name: Build experimental (darner.exe)
 
 on:
