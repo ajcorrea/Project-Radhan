@@ -11,7 +11,7 @@
 > | `%LOCALAPPDATA%\victory` (cache, logs, saves) | `%LOCALAPPDATA%\darner` (movida na 1ª abertura) |
 >
 > O guia abaixo foi escrito para o VIctory-NVIDIA (27/11/2026): os nomes mudaram, o funcionamento é o mesmo.
-> O instalador AJCorrea a partir da **v1.1.0** já instala o Darner e migra as instalações antigas.
+> O launcher **Project Radhan** (antes Instalador AJCorrea) instala o Darner e migra as instalações antigas.
 
 > [!IMPORTANT]
 > **Antes de usar, leia [Entenda a estrutura: projetos, builds e launchers](ENTENDA.md).**
@@ -22,80 +22,55 @@
 
 ---
 
-## Instalador gráfico (AJCorrea)
+## Project Radhan (launcher)
 
-**[⬇ Baixar o Instalador-VIctory.exe](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory.exe)** · Windows 10/11 · [todas as versões](https://github.com/ajcorrea/Victory-NVIDIA/releases)
+**[⬇ Baixar o Project-Radhan.exe](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Project-Radhan.exe)** · Windows 10/11 · [todas as versões](https://github.com/ajcorrea/Victory-NVIDIA/releases)
 
-A versão e o build do instalador aparecem no rodapé da tela. A partir da v1.0.4, ao abrir, ele confere se saiu uma versão
-nova e oferece **Atualizar**: baixa o exe (ou o `.ps1`), confere o SHA-256 com a release, troca o arquivo e reabre.
+O instalador AJCorrea virou o **Project Radhan** (v2.0): um launcher em C#, só exe. Quem está na 1.1.x recebe a
+atualização sozinho, com as mesmas pastas.
 
-**Darner (v1.1.0+).** O instalador já baixa o código do Darner. Numa instalação antiga do
-VIctory-NVIDIA aparece o aviso **Migrar para Darner**: o instalador troca a origem do código, compila o `darner.exe` e
-converte o `victory-settings.txt` da pasta em `darner-settings.txt` (`VICTORY_` → `DARNER_`). Nada é apagado: `target`,
-arquivos da NVIDIA/AMD, opções e atalho ficam. Na 1ª abertura o próprio Darner move `%LOCALAPPDATA%\victory` (shaders e
-saves) para `%LOCALAPPDATA%\darner`. Instalações novas vão para `C:\Darner\Darner`; as antigas continuam em
-`C:\Victory\VIctory-NVIDIA` (mudar de pasta faria o driver refazer o cache de shaders).
+Prepara o ambiente inteiro e deixa o jogo pronto:
+- baixa o `darner.exe` pronto ou compila no PC (instala pelo winget o que faltar: Git, Rust e o compilador C++);
+- baixa os arquivos da NVIDIA (DLSS) e da AMD (FSR 3), conferindo a assinatura digital;
+- roda o preload dos shaders e cria o `jogar.cmd`;
+- detecta a placa (RTX 20/30 já vem com FSR 3 e Series S) e sugere as opções do menu F1;
+- avisa quando sai versão nova do Darner e do próprio launcher, e se atualiza sozinho.
+
+| Tela | |
+|---|---|
+| Início | botão Jogar, versão instalada, shaders prontos e o tempo de quadro da última partida |
+| Instalação | pastas, baixar pronto ou compilar, etapas, verificar os arquivos do jogo, registro |
+| Opções do jogo | as principais opções do F1 (`darner-settings.txt`) e os ajustes para placas de 8 GB |
+| Builds | builds experimentais (pré-releases `darner-exp-<commit>`): troca só o `darner.exe`, com **Voltar à oficial** |
+| Meu PC | hardware, última partida, logs do jogo e envio da config ao suporte |
+| Notificações | avisos, enquetes e pedidos de config |
+| Suporte | conversa direta com o desenvolvedor, com nick opcional e o resumo da última partida anexado |
+| Ajustes | tema (três escuros), iniciar com o Windows, atualizações, atalho |
 
 **Pronto (baixar).** `darner.exe` da versão oficial já compilado pelo GitHub Actions, sem Git, Rust ou Visual Studio:
 a cada 2 horas o workflow confere a versão oficial do Darner e publica uma pré-release `darner-oficial-<commit>` (código-fonte + exe +
 SHA-256).
 
-**Builds experimentais** (aba própria): exe compilado pelo GitHub Actions a partir de uma branch deste repositório
-(oficial + PRs de desempenho ainda não aceitos), publicado como pré-release `darner-exp-<commit>` (as antigas,
-`victory-exp-<commit>`, continuam para instalações do VIctory). O instalador troca só o exe da sua instalação (o oficial
-fica em `target\release\darner-oficial.exe`, botão **Voltar à oficial**) e o preload continua valendo.
-Experimental: medido só numa RTX 3060 Ti, sem assinatura digital.
+Instalações novas vão para `C:\Darner\Darner`; as antigas continuam em `C:\Victory\VIctory-NVIDIA` (mudar de pasta faria o
+driver refazer o cache de shaders). **Não inclui nem baixa nenhum arquivo do jogo.**
 
-<sub>Contador de uso: com a janela aberta, o instalador envia a cada minuto um ID aleatório gerado no PC e a sua versão,
-só para contar quantos o usam. Não envia nome, arquivos nem dados do PC, e o IP não é guardado.</sub>
-
-### Sem o exe: pelo PowerShell
-
-É o mesmo programa do exe, em PowerShell legível. Escolha uma das três formas:
-
-**1. Uma linha, direto da internet.** Abra o PowerShell (não precisa ser administrador) e cole:
-```powershell
-irm https://raw.githubusercontent.com/ajcorrea/Victory-NVIDIA/main/instalador/web.ps1 | iex
-```
-O [`web.ps1`](instalador/web.ps1) baixa o `instalar-victory.ps1` da última release para `%TEMP%\Instalador-VIctory`,
-confere o SHA-256 com o `SHA256SUMS.txt` da release e abre a tela no Windows PowerShell (modo STA, que a interface
-exige). Para ler antes de rodar: `irm https://raw.githubusercontent.com/ajcorrea/Victory-NVIDIA/main/instalador/web.ps1`.
-
-**2. Baixando o script.** Baixe o **[Instalador-VIctory-script.zip](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory-script.zip)**,
-extraia e dê dois cliques em `Instalador.cmd`.
-
-**3. Pelo terminal**, na pasta onde está o `instalar-victory.ps1`:
-```powershell
-powershell -STA -NoProfile -ExecutionPolicy Bypass -File .\instalar-victory.ps1
-# opcional: já com as pastas
-powershell -STA -NoProfile -ExecutionPolicy Bypass -File .\instalar-victory.ps1 -Pasta C:\Darner -Jogo 'C:\MeuDump\Jogo'
-```
-
-Prepara o ambiente inteiro e compila o Darner:
-- instala pelo winget o que faltar (Git, Rust e o compilador C++);
-- baixa o código do Darner (ou o `darner.exe` pronto);
-- baixa os arquivos da NVIDIA (DLSS) e da AMD (FSR 3), conferindo a assinatura digital;
-- compila, roda o preload dos shaders e cria o `jogar.cmd`.
-
-Ele detecta a placa (RTX 20/30 já vem com FSR 3 e Series S), avisa quando sai versão nova e tem uma aba com as principais opções do menu F1. **Não inclui nem baixa nenhum arquivo do jogo.**
+<sub>Contador de uso e suporte: com o launcher aberto, ele envia a cada 3 minutos um ID aleatório gerado no PC e a sua versão,
+só para contar quantos o usam e mostrar os avisos. A config do PC (placa, processador, memória, Windows, versões e opções) e as
+mensagens só vão quando você envia. Não envia nome nem arquivos, e o IP não é guardado.</sub>
 
 | | |
 |---|---|
 | SHA-256 | nas notas de cada [release](https://github.com/ajcorrea/Victory-NVIDIA/releases) e no `SHA256SUMS.txt` que vem junto |
-| Gerado com | [ps2exe](https://github.com/MScholtes/PS2EXE) 1.0.18 (`-noConsole -noOutput -STA`), a partir de um script PowerShell + WPF, no GitHub Actions |
+| Feito com | C# (.NET Framework 4.8, que já vem no Windows 10/11) |
 
 ```powershell
-Get-FileHash .\Instalador-VIctory.exe -Algorithm SHA256   # tem que dar o SHA-256 da release
+Get-FileHash .\Project-Radhan.exe -Algorithm SHA256   # tem que dar o SHA-256 da release
 ```
 
 > O exe **ainda não é assinado**: o SmartScreen pode mostrar "Editor desconhecido" (*Mais informações* → *Executar
-> assim mesmo*). Executáveis do ps2exe às vezes são marcados como **falso positivo** por antivírus. Confira o SHA-256 antes
-> de executar.
+> assim mesmo*). Confira o SHA-256 antes de executar.
 
-**Código e build.** O código do instalador está em [`instalador/`](instalador/) (GPL-3.0). O exe é gerado pelo
-GitHub Actions ([`instalador.yml`](.github/workflows/instalador.yml)) a cada versão nova em `instalador/VERSION`, e sai publicado em
-[Releases](https://github.com/ajcorrea/Victory-NVIDIA/releases) junto com o SHA-256. Também dá para rodar direto o
-script pelo PowerShell (acima).
+**Distribuição.** O Project Radhan é distribuído só como executável, publicado em [Releases](https://github.com/ajcorrea/Victory-NVIDIA/releases) junto com o SHA-256.
 
 **Assinatura.** A assinatura de código gratuita pela [SignPath Foundation](https://signpath.org) está sendo solicitada;
 ver a [política de assinatura de código](CODE_SIGNING_POLICY.md).

@@ -3,9 +3,9 @@
 > **Resumo rápido**
 > - **VIctory (agora Darner)** é o *projeto*: o código que roda o jogo no PC.
 > - Uma **build** é um `victory.exe` (agora `darner.exe`) compilado a partir desse código.
-> - O **Instalador VIctory-NVIDIA (agora Darner) AJCorrea** é um *launcher*: instala, configura, mantém atualizado e abre o jogo para você.
+> - O **Project Radhan** (antes Instalador VIctory-NVIDIA (agora Darner) AJCorrea) é um *launcher*: instala, configura, mantém atualizado e abre o jogo para você.
 >
-> [**Baixar o instalador**](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Instalador-VIctory.exe) · ou pelo PowerShell: `irm https://raw.githubusercontent.com/ajcorrea/Victory-NVIDIA/main/instalador/web.ps1 | iex`
+> [**Baixar o Project Radhan**](https://github.com/ajcorrea/Victory-NVIDIA/releases/latest/download/Project-Radhan.exe)
 
 > [!NOTE]
 > Este instalador é **independente**: não tem ligação com o projeto VIctory (agora Darner) nem com o trustno1-coder.
@@ -63,7 +63,7 @@ Um launcher é uma **ferramenta facilitadora**. Ele não é o projeto nem uma bu
 
 Cada launcher tem sua própria proposta, e launchers diferentes podem usar projetos-base ou métodos diferentes.
 
-## 5. Instalador VIctory-NVIDIA (agora Darner) AJCorrea
+## 5. Project Radhan (antes Instalador VIctory-NVIDIA (agora Darner) AJCorrea)
 
 A proposta é **automatizar o máximo possível e deixar o processo simples**, inclusive para quem não quer lidar com arquivos, versões, dependências e recompilações. Ele usa o **VIctory-NVIDIA (agora Darner) como base** e não pretende ser um novo projeto de emulação.
 
@@ -156,7 +156,7 @@ Na aba <b>Builds experimentais</b>, clique em <b>Voltar à oficial</b>. Ou, na a
 <details>
 <summary><b>Encontrei um problema. O que mando?</b></summary>
 
-Clique em <b>Salvar log</b> no instalador: o arquivo traz o log da instalação e um resumo do último log do jogo. Envie junto com a descrição do problema.
+Clique em <b>Salvar</b> no registro da tela <b>Instalação</b>: o arquivo traz o registro e um resumo do último log do jogo. Ou mande pela tela <b>Suporte</b> do launcher, com o resumo da última partida anexado.
 </details>
 
 ---
