@@ -12,6 +12,7 @@
 >
 > O guia abaixo foi escrito para o VIctory-NVIDIA (27/11/2026): os nomes mudaram, o funcionamento é o mesmo.
 > O launcher **Project Radhan** (antes Instalador AJCorrea) instala o Darner e migra as instalações antigas.
+> O código do Darner fica em [git.gtahub.st/TrustNo1/Darner](https://git.gtahub.st/TrustNo1/Darner).
 
 > [!IMPORTANT]
 > **Antes de usar, leia [Entenda a estrutura: projetos, builds e launchers](ENTENDA.md).**
