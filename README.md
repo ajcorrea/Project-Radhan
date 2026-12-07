@@ -11,7 +11,7 @@
 > | `%LOCALAPPDATA%\victory` (cache, logs, saves) | `%LOCALAPPDATA%\darner` (movida na 1ª abertura) |
 >
 > O guia abaixo foi escrito para o VIctory-NVIDIA (27/11/2026): os nomes mudaram, o funcionamento é o mesmo.
-> O launcher **Project Radhan** (antes Instalador AJCorrea) instala o Darner e migra as instalações antigas.
+> O launcher **Project Radhan** (antes Instalador AJCorrea) instala o Darner, o larp (NVIDIA) e o larp-amd (AMD), e migra as instalações antigas.
 > O código do Darner fica em [git.gtahub.st/TrustNo1/Darner](https://git.gtahub.st/TrustNo1/Darner).
 
 > [!IMPORTANT]
@@ -27,37 +27,46 @@
 
 **[⬇ Baixar o Project-Radhan.exe](https://github.com/ajcorrea/Project-Radhan/releases/latest/download/Project-Radhan.exe)** · Windows 10/11 · [todas as versões](https://github.com/ajcorrea/Project-Radhan/releases)
 
-O instalador AJCorrea virou o **Project Radhan** (v2.0): um launcher em C#, só exe. Quem está na 1.1.x recebe a
-atualização sozinho, com as mesmas pastas.
+O **Project Radhan** (antes Instalador AJCorrea) é um launcher em C#, só exe. Ele instala, configura, mantém atualizado e
+abre o jogo com um destes *runners* (o programa que roda o jogo no PC):
 
-Prepara o ambiente inteiro e deixa o jogo pronto:
-- baixa o `darner.exe` pronto ou compila no PC (instala pelo winget o que faltar: Git, Rust e o compilador C++);
-- baixa os arquivos da NVIDIA (DLSS) e da AMD (FSR 3), conferindo a assinatura digital;
-- roda o preload dos shaders e cria o `jogar.cmd`;
-- detecta a placa (RTX 20/30 já vem com FSR 3 e Series S) e sugere as opções do menu F1;
-- avisa quando sai versão nova do Darner e do próprio launcher, e se atualiza sozinho.
+| Placa de vídeo | Runner | De onde vem |
+|---|---|---|
+| NVIDIA | **Darner** (antigo VIctory-NVIDIA) | [git.gtahub.st/TrustNo1/Darner](https://git.gtahub.st/TrustNo1/Darner) |
+| NVIDIA | **larp** | [github.com/larpcity/larp](https://github.com/larpcity/larp) (código também no Radicle) |
+| AMD | **larp-amd** | [github.com/iceboerg00/larp-amd](https://github.com/iceboerg00/larp-amd) (cópia no [gtahub](https://git.gtahub.st/github/iceboerg00--larp-amd)) |
+
+No Início você escolhe a plataforma (**NVIDIA** ou **AMD**). O Radhan detecta as placas do PC (inclusive quando há duas, como a
+integrada do processador e uma dedicada) e marca a sugerida; as telas mostram só o que vale para o runner escolhido.
+
+O que ele faz:
+- **baixa o runner já compilado** (conferindo o SHA-256 publicado) **ou compila no PC** (instala pelo winget o que faltar: Git, Rust e o compilador C++);
+- baixa os componentes da NVIDIA (DLSS) e da AMD (FSR), das fontes oficiais;
+- prepara os shaders (preload) e cria o atalho `jogar.cmd`;
+- detecta o hardware e sugere as opções do jogo para a sua placa;
+- **verifica os arquivos do jogo** (o seu dump) contra uma referência de tamanhos e SHA-256;
+- avisa quando sai versão nova do runner e do próprio launcher, e se atualiza sozinho;
+- quando o jogo fecha com erro, explica o motivo e oferece enviar os logs ao suporte.
 
 | Tela | |
 |---|---|
-| Início | botão Jogar, versão instalada, shaders prontos e o tempo de quadro da última partida |
-| Instalação | pastas, baixar pronto ou compilar, etapas, verificar os arquivos do jogo, registro |
-| Opções do jogo | as principais opções do F1 (`darner-settings.txt`) e os ajustes para placas de 8 GB |
-| Builds | builds experimentais (pré-releases `darner-exp-<commit>`): troca só o `darner.exe`, com **Voltar à oficial** |
+| Início | plataforma (NVIDIA/AMD), botão Jogar, runners instalados × versão oficial, shaders, última partida, processador e placa de vídeo |
+| Instalação | origem do código, baixar compilado ou compilar no PC, etapas, registro |
+| Opções do jogo | as opções do menu do jogo (F1 no Darner, F10 no larp), sincronizadas com ele |
+| Builds | versões do runner (larp e larp-amd: releases; Darner: builds experimentais, com **Voltar à oficial**) |
 | Meu PC | hardware, última partida, logs do jogo e envio da config ao suporte |
 | Notificações | avisos, enquetes e pedidos de config |
-| Suporte | conversa direta com o desenvolvedor, com nick opcional e o resumo da última partida anexado |
-| Ajustes | tema (três escuros), iniciar com o Windows, atualizações, atalho |
+| Suporte | conversa direta com o desenvolvedor, com nick opcional e logs anexados |
+| Ajustes | pastas, verificar arquivos do jogo, runner, tema, idioma (português/inglês), iniciar com o Windows, atualizações |
 
-**Pronto (baixar).** `darner.exe` da versão oficial já compilado pelo GitHub Actions, sem Git, Rust ou Visual Studio:
-a cada 2 horas o workflow confere a versão oficial do Darner e publica uma pré-release `darner-oficial-<commit>` (código-fonte + exe +
-SHA-256).
-
-Instalações novas vão para `C:\Darner\Darner`; as antigas continuam em `C:\Victory\VIctory-NVIDIA` (mudar de pasta faria o
-driver refazer o cache de shaders). **Não inclui nem baixa nenhum arquivo do jogo.**
+Os runners ficam na pasta escolhida (por padrão `C:\Darner`): `Darner\`, `larp\` e `larp-amd\`. Instalações antigas continuam em
+`C:\Victory\VIctory-NVIDIA` (mudar de pasta faria o driver refazer o cache de shaders). **Não inclui nem baixa nenhum arquivo do jogo:
+você precisa do seu próprio dump.**
 
 <sub>Contador de uso e suporte: com o launcher aberto, ele envia a cada 3 minutos um ID aleatório gerado no PC e a sua versão,
-só para contar quantos o usam e mostrar os avisos. A config do PC (placa, processador, memória, Windows, versões e opções) e as
-mensagens só vão quando você envia. Não envia nome nem arquivos, e o IP não é guardado.</sub>
+só para contar quantos o usam e mostrar os avisos. A config do PC (placa, processador, memória, Windows, versões e opções) vai
+sozinha quando muda, para o suporte; mensagens e logs só vão quando você envia (ou aceita enviar depois de um erro). Não envia nome,
+e o IP não é guardado.</sub>
 
 | | |
 |---|---|
@@ -75,6 +84,8 @@ Get-FileHash .\Project-Radhan.exe -Algorithm SHA256   # tem que dar o SHA-256 da
 
 **Assinatura.** A assinatura de código gratuita pela [SignPath Foundation](https://signpath.org) está sendo solicitada;
 ver a [política de assinatura de código](CODE_SIGNING_POLICY.md).
+
+> O restante deste documento é o guia de estudo do VIctory-NVIDIA (hoje Darner), escrito em 27/11/2026.
 
 ---
 
