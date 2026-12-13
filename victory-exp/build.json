@@ -1,8 +1,0 @@
-{
-  "commit": "4a6eaa3f52114f4fee2a878adec9b4d87727b470",
-  "base": "a7d321b149a42af233d7487b9656e1b61d27857b",
-  "prs": [],
-  "testada": "Sondagem: multiplicação legacy do console como produto simples (DARNER_LEGACY_MUL_PLAIN=1)",
-  "observacao": "Darner oficial (a7d321b) com uma chave de medição no tradutor. Desligada, igual à oficial; ligada (DARNER_LEGACY_MUL_PLAIN=1 no darner-settings.txt), muda a tradução e pede preload novo. Não é exata: só para medir.",
-  "projeto": "darner"
-}
