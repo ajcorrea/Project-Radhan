@@ -29,7 +29,18 @@ instala, atualiza, configura, faz backup dos saves e conecta ao online.
 - **Opções do jogo (F10)** numa tela só, com explicação em cada uma.
 - **Saves:** backup automático, restaurar e copiar entre runners.
 - **Radhan Conecta:** jogar online com o sixm, com lista de servidores.
-- **Suporte:** fale com o desenvolvedor e envie os logs com um clique quando o jogo fechar com erro.
+- **Suporte:** chat com o desenvolvedor dentro do launcher, com logs e configuração anexados com um clique ([mais abaixo](#suporte-direto-com-o-desenvolvedor)).
+
+## Suporte direto com o desenvolvedor
+
+O Radhan tem um **chat de suporte dentro do launcher**: você fala com quem desenvolve, sem precisar de Discord, e-mail ou outra conta.
+
+- **Anexos com um clique:** o resumo da última partida, os logs do jogo (zip) e a configuração do PC (placa, driver, opções), para quem for ajudar não precisar perguntar.
+- **Quando o jogo fecha com erro**, o Radhan mostra o motivo e oferece enviar os logs na hora, já com a explicação do que aconteceu.
+- **Aviso no Windows** quando chega resposta, mesmo com o launcher minimizado.
+- **Você escolhe o que vai:** nada é enviado sem você clicar, e em **Meu PC → Ver conteúdo** dá para ver a configuração antes de mandar. Você aparece pelo apelido que escolher.
+
+<p align="center"><img src="docs/img/suporte.png" alt="Suporte do Project Radhan" width="760"></p>
 
 ## Runners
 
@@ -51,10 +62,10 @@ instala, atualiza, configura, faz backup dos saves e conecta ao online.
 | <img src="docs/img/configurar.png" alt="Configurar para este PC"> | <img src="docs/img/builds.png" alt="Builds"> |
 | **Saves** | **Radhan Conecta** |
 | <img src="docs/img/saves.png" alt="Saves"> | <img src="docs/img/conecta.png" alt="Radhan Conecta"> |
-| **Meu PC** | **Suporte** |
-| <img src="docs/img/meupc.png" alt="Meu PC"> | <img src="docs/img/suporte.png" alt="Suporte"> |
-| **Ajustes do launcher** | **Verificar arquivos do jogo** |
-| <img src="docs/img/ajustes.png" alt="Ajustes do launcher"> | <img src="docs/img/verificar.png" alt="Verificar arquivos do jogo"> |
+| **Meu PC** | **Ajustes do launcher** |
+| <img src="docs/img/meupc.png" alt="Meu PC"> | <img src="docs/img/ajustes.png" alt="Ajustes do launcher"> |
+| **Verificar arquivos do jogo** | |
+| <img src="docs/img/verificar.png" alt="Verificar arquivos do jogo"> | |
 
 ## Como usar
 
@@ -98,4 +109,4 @@ Os runners são dos seus autores: Darner (TrustNo1), larp (larpcity), CNF, VODKA
 
 ## English
 
-Project Radhan is a Windows launcher for the community runners (Darner, larp, CNF, VODKA, larp-amd, larpcity-amd) that run the Xbox Series version of the game on PC: install and update runners, PC-specific recommended settings, in-game options, save backups, online play with Radhan Conecta and built-in support. You need your own copy of the game. Download the latest `Project-Radhan.exe` from [Releases](https://github.com/ajcorrea/Project-Radhan/releases/latest) and check its SHA-256.
+Project Radhan is a Windows launcher for the community runners (Darner, larp, CNF, VODKA, larp-amd, larpcity-amd) that run the Xbox Series version of the game on PC: install and update runners, PC-specific recommended settings, in-game options, save backups, online play with Radhan Conecta and a built-in support chat with the developer (logs and PC config attached in one click, crash reports offered automatically). You need your own copy of the game. Download the latest `Project-Radhan.exe` from [Releases](https://github.com/ajcorrea/Project-Radhan/releases/latest) and check its SHA-256.
