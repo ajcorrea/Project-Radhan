@@ -5,7 +5,7 @@
 **Launcher para rodar a versão Xbox Series do jogo no PC**, com os runners da comunidade num lugar só:<br>
 instala, atualiza, configura, faz backup dos saves e conecta ao online.
 
-[![versão](https://img.shields.io/badge/vers%C3%A3o-3.0.7-4FA3F7)](https://github.com/ajcorrea/Project-Radhan/releases/latest)
+[![versão](https://img.shields.io/badge/vers%C3%A3o-3.0.8-4FA3F7)](https://github.com/ajcorrea/Project-Radhan/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4)
 ![NVIDIA](https://img.shields.io/badge/GPU-NVIDIA%20RTX-76b900)
 ![AMD](https://img.shields.io/badge/GPU-AMD%20RX%206000%2B-ed1c24)
@@ -28,7 +28,7 @@ instala, atualiza, configura, faz backup dos saves e conecta ao online.
 - **Configurar para este PC:** recomenda as opções de cada runner pela sua placa de vídeo e verifica o PC (memória virtual, agendamento de GPU, driver, Resizable BAR, disco, uso de memória).
 - **Opções do jogo (F10)** numa tela só, com explicação em cada uma.
 - **Saves:** backup automático, restaurar e copiar entre runners.
-- **Radhan Conecta:** jogar online com o sixm, com lista de servidores.
+- **Radhan Conecta:** jogar online com o sixm oficial: lista de servidores com região e ping, entrar com um clique.
 - **Suporte:** chat com o desenvolvedor dentro do launcher, com logs e configuração anexados com um clique ([mais abaixo](#suporte-direto-com-o-desenvolvedor)).
 
 ## Suporte direto com o desenvolvedor
