@@ -95,7 +95,7 @@ Use **Ajustes → Verificar arquivos** e, se continuar, envie os logs pelo **Sup
 
 <details><summary><b>Qual runner escolher?</b></summary>
 
-Na NVIDIA, comece pelo que estiver marcado como em uso no Início e teste os outros: cada um tem o seu ritmo de versões e as suas opções. Na AMD, use o larp-amd ou o larpcity-amd; o VODKA na AMD ainda é experimental (RX 6000 ou mais nova).
+Na NVIDIA (RTX), o VODKA é hoje o runner mais avançado: comece por ele e, se quiser, teste os outros, porque cada um tem o seu ritmo de versões e as suas opções. Na AMD (RX 6000 ou mais nova), também recomendamos o VODKA, mas a versão AMD ainda é experimental: se tiver travamentos ou instabilidade, teste o larpcity-amd ou o larp-amd.
 </details>
 
 <details><summary><b>Onde ficam os saves?</b></summary>
