@@ -5,7 +5,7 @@
 **Launcher para rodar a versão Xbox Series do jogo no PC**, com os runners da comunidade num lugar só:<br>
 instala, atualiza, configura, faz backup dos saves e conecta ao online.
 
-[![versão](https://img.shields.io/badge/vers%C3%A3o-3.0.6-4FA3F7)](https://github.com/ajcorrea/Project-Radhan/releases/latest)
+[![versão](https://img.shields.io/badge/vers%C3%A3o-3.0.7-4FA3F7)](https://github.com/ajcorrea/Project-Radhan/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4)
 ![NVIDIA](https://img.shields.io/badge/GPU-NVIDIA%20RTX-76b900)
 ![AMD](https://img.shields.io/badge/GPU-AMD%20RX%206000%2B-ed1c24)
@@ -36,7 +36,7 @@ instala, atualiza, configura, faz backup dos saves e conecta ao online.
 O Radhan tem um **chat de suporte dentro do launcher**: você fala com quem desenvolve, sem precisar de Discord, e-mail ou outra conta.
 
 - **Anexos com um clique:** o resumo da última partida, os logs do jogo (zip) e a configuração do PC (placa, driver, opções), para quem for ajudar não precisar perguntar.
-- **Quando o jogo fecha com erro**, o Radhan mostra o motivo e oferece enviar os logs na hora, já com a explicação do que aconteceu.
+- **Quando o jogo fecha com erro**, o Radhan explica o código do erro, diz o que fazer (vários passos com um clique, como apagar o cache ou aumentar o limite de shaders), avisa se o Resizable BAR ou o agendamento de GPU estão desligados e oferece enviar os logs na hora.
 - **Aviso no Windows** quando chega resposta, mesmo com o launcher minimizado.
 - **Você escolhe o que vai:** nada é enviado sem você clicar, e em **Meu PC → Ver conteúdo** dá para ver a configuração antes de mandar. Você aparece pelo apelido que escolher.
 
