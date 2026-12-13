@@ -5,7 +5,7 @@
 **Launcher para rodar a versão Xbox Series do jogo no PC**, com os runners da comunidade num lugar só:<br>
 instala, atualiza, configura, faz backup dos saves e conecta ao online.
 
-[![versão](https://img.shields.io/github/v/release/ajcorrea/Project-Radhan?label=vers%C3%A3o&color=4FA3F7)](https://github.com/ajcorrea/Project-Radhan/releases/latest)
+[![versão](https://img.shields.io/badge/vers%C3%A3o-3.0.6-4FA3F7)](https://github.com/ajcorrea/Project-Radhan/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4)
 ![NVIDIA](https://img.shields.io/badge/GPU-NVIDIA%20RTX-76b900)
 ![AMD](https://img.shields.io/badge/GPU-AMD%20RX%206000%2B-ed1c24)
@@ -44,9 +44,17 @@ instala, atualiza, configura, faz backup dos saves e conecta ao online.
 
 ## Telas
 
-| Configurar para este PC | Verificar arquivos do jogo |
+| Instalação | Opções do jogo (F10) |
 |---|---|
-| <img src="docs/img/configurar.png" alt="Configurar para este PC"> | <img src="docs/img/verificar.png" alt="Verificar arquivos do jogo"> |
+| <img src="docs/img/instalacao.png" alt="Instalação"> | <img src="docs/img/opcoes.png" alt="Opções do jogo"> |
+| **Configurar para este PC** | **Builds** |
+| <img src="docs/img/configurar.png" alt="Configurar para este PC"> | <img src="docs/img/builds.png" alt="Builds"> |
+| **Saves** | **Radhan Conecta** |
+| <img src="docs/img/saves.png" alt="Saves"> | <img src="docs/img/conecta.png" alt="Radhan Conecta"> |
+| **Meu PC** | **Suporte** |
+| <img src="docs/img/meupc.png" alt="Meu PC"> | <img src="docs/img/suporte.png" alt="Suporte"> |
+| **Ajustes do launcher** | **Verificar arquivos do jogo** |
+| <img src="docs/img/ajustes.png" alt="Ajustes do launcher"> | <img src="docs/img/verificar.png" alt="Verificar arquivos do jogo"> |
 
 ## Como usar
 
