@@ -5,7 +5,7 @@
 **Launcher para rodar a versão Xbox Series do jogo no PC**, com os runners da comunidade num lugar só:<br>
 instala, atualiza, configura, faz backup dos saves e conecta ao online.
 
-[![versão](https://img.shields.io/badge/vers%C3%A3o-3.2.5-4FA3F7)](https://github.com/ajcorrea/Project-Radhan/releases/latest)
+[![versão](https://img.shields.io/badge/vers%C3%A3o-3.3.0-4FA3F7)](https://github.com/ajcorrea/Project-Radhan/releases/latest)
 ![Windows](https://img.shields.io/badge/Windows-10%20%C2%B7%2011-0078d4)
 ![NVIDIA](https://img.shields.io/badge/GPU-NVIDIA%20RTX-76b900)
 ![AMD](https://img.shields.io/badge/GPU-AMD%20RX%206000%2B-ed1c24)
